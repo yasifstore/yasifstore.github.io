@@ -84,7 +84,7 @@
     </script>
 
     <script>
-        const WEB_VERSION = "1.4";
+        const WEB_VERSION = "1.5";
         const currentLocalVersion = localStorage.getItem("yasif_web_version");
         
         if (currentLocalVersion !== WEB_VERSION) {
@@ -156,6 +156,7 @@
             pendingStoreId: null,
             editingCartItemId: null,
             showScheduleWarning: false,
+            showLargeWarning: false,
             showVoucherMismatchModal: false,
             acceptedVoucherSurcharge: false,
             isSubmittingOrder: false,
@@ -275,16 +276,21 @@
 
                         const largeSize = localProduct.sizes.find(s => s.name === "Large");
                         if (largeSize) {
-                            let finalLargePrice = largeSize._baseOriginalPrice !== undefined
-                                ? largeSize._baseOriginalPrice
-                                : largeSize.originalPrice;
+                            if (!regSize) {
+                                largeSize.originalPrice = localProduct.originalPrice;
+                                largeSize.promoPrice = localProduct.promoPrice;
+                            } else {
+                                let finalLargePrice = largeSize._baseOriginalPrice !== undefined
+                                    ? largeSize._baseOriginalPrice
+                                    : largeSize.originalPrice;
 
-                            if (isPremiumStore && window.PREMIUM_PRICES && window.PREMIUM_PRICES[localProduct.name]) {
-                                finalLargePrice = window.PREMIUM_PRICES[localProduct.name];
+                                if (isPremiumStore && window.PREMIUM_PRICES && window.PREMIUM_PRICES[localProduct.name]) {
+                                    finalLargePrice = window.PREMIUM_PRICES[localProduct.name];
+                                }
+
+                                largeSize.originalPrice = finalLargePrice;
+                                largeSize.promoPrice = Math.floor((finalLargePrice * 0.5) + 4000);
                             }
-
-                            largeSize.originalPrice = finalLargePrice;
-                            largeSize.promoPrice = Math.floor((finalLargePrice * 0.5) + 4000);
                         }
                     }
                 } else {
@@ -970,8 +976,8 @@
                 finalOriginalPrice += 3000;
             }
             if (state.tempJuwara) {
-                finalPrice += 1500;
-                finalOriginalPrice += 3000;
+                finalPrice += 2000;
+                finalOriginalPrice += 4000;
             }
 
             const baseId = state.activeProduct.id;
@@ -1606,6 +1612,28 @@
             `;
         }
 
+        function renderLargeWarningModal() {
+            return `
+                <div class="fixed inset-0 z-[140] flex items-center justify-center p-4">
+                    <div class="absolute inset-0 diffused-backdrop" onclick="state.showLargeWarning=false; render()"></div>
+                    <div class="luxury-panel w-full max-w-[400px] rounded-[2rem] z-10 overflow-hidden flex flex-col relative">
+                        <div class="px-6 py-7 text-center">
+                            <div class="w-16 h-16 bg-[#B43A34]/10 text-[#B43A34] rounded-full flex items-center justify-center mx-auto mb-4">
+                                <span class="text-2xl">⚠️</span>
+                            </div>
+                            <h3 class="font-heading font-semibold text-2xl text-foreground mb-3 tracking-[-0.03em]">Info Harga Ukuran Large</h3>
+                            <p class="text-sm text-subtle leading-relaxed mb-6">
+                                Harga ukuran Large dapat berbeda-beda tiap store, akan diinfokan admin apabila ada perbedaan harga.
+                            </p>
+                            <button onclick="state.showLargeWarning=false; render()" class="w-full py-3.5 bg-[#B43A34] text-white rounded-full font-semibold text-sm tracking-[-0.01em]">
+                                Mengerti
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
         function renderVoucherMismatchModal() {
             const plan = getVoucherPlan();
             const detailNominal = (state.minPurchase32k && plan.isOverMaxB && plan.maxPromoPrice > 0)
@@ -1906,6 +1934,7 @@
                     ${state.showApiErrorModal ? renderApiErrorModal() : ''}
                     ${state.activeOrderConfirm ? renderOrderConfirmModal() : ''}
                     ${state.showScheduleWarning ? renderScheduleWarningModal() : ''}
+                    ${state.showLargeWarning ? renderLargeWarningModal() : ''}
                     ${state.showVoucherMismatchModal ? renderVoucherMismatchModal() : ''}
                     ${state.showStoreChangeConfirm ? renderStoreChangeConfirmModal() : ''}
                     ${state.confirmDialog ? renderConfirmDialogModal() : ''}
@@ -2112,7 +2141,7 @@
             }
 
             if (state.tempOatside) displayPrice += 1500;
-            if (state.tempJuwara) displayPrice += 1500;
+            if (state.tempJuwara) displayPrice += 2000;
 
             return `
                 <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5">
@@ -2141,7 +2170,7 @@
                                 <div class="mb-5">
                                     <label class="text-[10px] uppercase tracking-[0.22em] text-subtle font-semibold mb-3 block">Pilih Ukuran</label>
                                     <div class="flex gap-2 flex-wrap">
-                                        ${p.sizes.map(s => `<button onclick="state.tempSize='${s.name}'; render()" class="flex-1 min-w-[100px] py-3 rounded-2xl border text-xs font-semibold ${state.tempSize === s.name ? 'brand-button' : 'border-border text-subtle'}">${s.name}</button>`).join('')}
+                                        ${p.sizes.map(s => `<button onclick="state.tempSize='${s.name}'; ${s.name === 'Large' ? 'state.showLargeWarning=true;' : ''} render()" class="flex-1 min-w-[100px] py-3 rounded-2xl border text-xs font-semibold ${state.tempSize === s.name ? 'brand-button' : 'border-border text-subtle'}">${s.name}</button>`).join('')}
                                     </div>
                                 </div>
                             ` : ''}
@@ -2163,7 +2192,7 @@
                                             <button onclick="state.tempOatside = !state.tempOatside; render()" class="flex-1 py-3 rounded-2xl border text-xs font-semibold flex flex-col items-center justify-center transition-colors ${state.tempOatside ? 'brand-button border-transparent' : 'bg-surface border-border text-subtle'}">Oatside<span class="text-[9px] mt-0.5 opacity-80 font-normal">+1.500</span></button>
                                         ` : ''}
                                         ${p.upgrades.includes('Juwara Beans') ? `
-                                            <button onclick="state.tempJuwara = !state.tempJuwara; render()" class="flex-1 py-3 rounded-2xl border text-xs font-semibold flex flex-col items-center justify-center transition-colors ${state.tempJuwara ? 'brand-button border-transparent' : 'bg-surface border-border text-subtle'}">Juwara Beans<span class="text-[9px] mt-0.5 opacity-80 font-normal">+1.500</span></button>
+                                            <button onclick="state.tempJuwara = !state.tempJuwara; render()" class="flex-1 py-3 rounded-2xl border text-xs font-semibold flex flex-col items-center justify-center transition-colors ${state.tempJuwara ? 'brand-button border-transparent' : 'bg-surface border-border text-subtle'}">Juwara Beans<span class="text-[9px] mt-0.5 opacity-80 font-normal">+2.000</span></button>
                                         ` : ''}
                                     </div>
                                 </div>
@@ -2376,7 +2405,9 @@
             state.showHistory = false;
             state.editingCartItemId = null;
             state.showScheduleWarning = false;
+            state.showLargeWarning = false;
             state.showVoucherMismatchModal = false;
+
 
             if (hash.startsWith('#product-')) {
                 if (!state.selectedKKStore || !resolveStoreCode(state.selectedKKStore) || state.menuLoadStatus !== 'success') {
