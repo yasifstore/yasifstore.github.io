@@ -1019,7 +1019,7 @@
 
                 let upArr = [];
                 if (item.oatside) upArr.push('UP Oatside +1,5K');
-                if (item.juwara) upArr.push('UP Juwara +1,5K');
+                if (item.juwara) upArr.push('UP Juwara +2K');
                 if (upArr.length > 0) lines.push(`   ${upArr.join(' - ')}`);
 
                 if (item.note) lines.push(`   Note: ${item.note}`);
@@ -1174,7 +1174,7 @@
                                                         item.size ? 'Size: ' + item.size : '',
                                                         item.sugar ? 'Sugar: ' + item.sugar.replace(/ sugar/i, '').trim() : '',
                                                         item.oatside ? 'UP Oatside (+1,5K)' : '',
-                                                        item.juwara ? 'UP Juwara (+1,5K)' : ''
+                                                        item.juwara ? 'UP Juwara (+2K)' : ''
                                                     ].filter(Boolean);
 
                                                     return `
