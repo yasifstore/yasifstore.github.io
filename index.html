@@ -312,6 +312,26 @@
             return '';
         }
 
+        // === API Kopi Kenangan (zonafitrinet) ===
+        const KOPKEN_API_URL = 'https://zonafitrinet.my.id/api/kopken/menu';
+
+        // Ubah respons API baru -> format yang dipakai syncLiveWithLocal:
+        //   { name, originalPrice (harga normal Regular), isAvailable, isCombo }
+        // Harga Large & promo TIDAK diambil dari API (pakai data sendiri / rumus yang sudah ada).
+        function adaptKopkenItems(apiData) {
+            const list = (apiData && Array.isArray(apiData.items)) ? apiData.items
+                       : (apiData && Array.isArray(apiData.data)) ? apiData.data
+                       : [];
+            return list
+                .filter(it => it && it.name && !it.isBundle)
+                .map(it => ({
+                    name: it.name,
+                    originalPrice: Number(it.normalPrice) || Number(it.outletPrice) || 0,
+                    isAvailable: !(it.isSoldOut === true || it.notCarried === true),
+                    isCombo: false
+                }));
+        }
+
         window.fetchLiveMenu = async function(storeCode, storeName = '') {
             if (!storeCode) {
                 state.isLoadingMenu = false;
@@ -334,13 +354,22 @@
 
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                 try {
-                    const url = `https://yasif-kopken-api.yasif1sa123.workers.dev/?store_code=${encodeURIComponent(storeCode)}&_t=${Date.now()}`;
+                    const url = `${KOPKEN_API_URL}?outlet=${encodeURIComponent(storeCode)}&_t=${Date.now()}`;
                     const response = await fetch(url, { cache: 'no-store' });
                     if (!response.ok) throw new Error("Response not OK: " + response.status);
-                    const data = await response.json();
 
-                    if (data && data.success && Array.isArray(data.data) && data.data.length > 0) {
-                        window.syncLiveWithLocal(data.data);
+                    // Kalau Cloudflare mengirim halaman challenge (HTML), body bukan JSON -> dianggap gagal
+                    const rawText = await response.text();
+                    let data;
+                    try { data = JSON.parse(rawText); }
+                    catch (e) { throw new Error("Response bukan JSON (kemungkinan challenge Cloudflare)"); }
+
+                    // Ambil hanya menu satuan + status ready + harga normal Regular.
+                    // Dikonversi ke format lama supaya syncLiveWithLocal() tidak perlu diubah.
+                    const liveItems = adaptKopkenItems(data);
+
+                    if (liveItems.length > 0) {
+                        window.syncLiveWithLocal(liveItems);
                         state.hasSyncedLiveMenu = true;
                         state.menuLoadStatus = 'success';
                         loadedSuccess = true;
