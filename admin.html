@@ -30,8 +30,26 @@
         
         <!-- PANEL KONTROL TOKO -->
         <div class="bg-white p-5 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] shadow-md text-center border border-gray-100 lg:sticky lg:top-6">
-            <h1 class="text-xl sm:text-2xl font-bold mb-0.5 text-gray-900">Admin Yasif Store</h1>
-            <p id="statusText" class="text-gray-500 font-semibold text-xs sm:text-sm mb-4">Memuat status...</p>
+            <h1 class="text-xl sm:text-2xl font-bold mb-3 text-gray-900">Admin Yasif Store</h1>
+
+            <!-- SWITCH STATUS TOKO (BUKA / TUTUP) -->
+            <div id="storeSwitchCard" class="mb-4 p-3.5 border border-gray-200 rounded-2xl bg-gray-50 transition-colors">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="text-left">
+                        <span id="statusText" class="block text-sm font-extrabold text-gray-800">Memuat status...</span>
+                        <span id="statusSubText" class="block text-[11px] font-medium text-gray-500 mt-0.5">Geser switch untuk buka/tutup</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input type="checkbox" id="storeStatusToggle" class="sr-only peer" disabled>
+                        <div class="w-14 h-7 bg-rose-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-7 peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:bg-emerald-600"></div>
+                    </label>
+                </div>
+                <input type="text" id="reasonInput" list="templateMalam" placeholder="Ketik alasan tutup di sini..." class="w-full mt-3 p-3 border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-700 bg-white shadow-sm">
+                <datalist id="templateMalam">
+                    <option value="Admin sudah tepar dan tertidur nyenyak."></option>
+                    <option value="Admin sedang istirahat sebentar, buka lagi nanti ya."></option>
+                </datalist>
+            </div>
 
             <!-- PANEL NOTIFIKASI & STANDBY HP -->
             <div class="mb-4 p-3.5 border border-emerald-200 rounded-2xl bg-emerald-50/60 text-left space-y-2.5">
@@ -59,7 +77,7 @@
                 </div>
             </div>
 
-            <div class="mb-4 flex items-center justify-between p-3.5 border border-gray-200 rounded-2xl bg-gray-50/70">
+            <div class="flex items-center justify-between p-3.5 border border-gray-200 rounded-2xl bg-gray-50/70">
                 <div class="text-left pr-3">
                     <span class="block text-sm font-bold text-gray-800">Promo (Min 33k)</span>
                     <span class="block text-[11px] font-medium text-gray-500 mt-0.5">Khusus Voucher Min 50k</span>
@@ -69,14 +87,6 @@
                     <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
                 </label>
             </div>
-
-            <input type="text" id="reasonInput" list="templateMalam" placeholder="Ketik alasan tutup di sini..." class="w-full mb-3.5 p-3.5 border border-gray-200 rounded-2xl text-sm font-medium focus:outline-none focus:border-emerald-700 bg-white shadow-sm">
-            <datalist id="templateMalam">
-                <option value="Admin sudah tepar dan tertidur nyenyak."></option>
-                <option value="Admin sedang istirahat sebentar, buka lagi nanti ya."></option>
-            </datalist>
-
-            <button id="toggleBtn" class="w-full py-3.5 rounded-full font-bold text-white text-sm sm:text-base shadow-md transition-all" style="background-color: gray;">Loading...</button>
         </div>
 
         <!-- PANEL ANTREAN ORDERAN -->
@@ -187,8 +197,10 @@
         const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
         const PROFIT_PER_MENU = 3500;
 
-        const btn = document.getElementById('toggleBtn');
+        const storeStatusToggle = document.getElementById('storeStatusToggle');
+        const storeSwitchCard = document.getElementById('storeSwitchCard');
         const text = document.getElementById('statusText');
+        const statusSubText = document.getElementById('statusSubText');
         const reasonInput = document.getElementById('reasonInput');
         const min32kToggle = document.getElementById('min32kToggle');
         const ordersListEl = document.getElementById('ordersList');
@@ -700,7 +712,6 @@
                     const sum = g.reduce((s, u) => s + u._orig, 0);
                     if (onlyVoucherB) {
                         if (sum < 50000) underMinCount++;
-                        // Fix tanpa toleransi: max tercover diskon 50% = 60.000. Kelebihan tanpa diskon 50%.
                         const loss = Math.max(0, Math.ceil((sum - 60000) / 2));
                         nombok += loss;
                         if (sum > 60000) extraCost += loss;
@@ -709,7 +720,6 @@
                         if (sum >= 50000 && sum <= 60000) {
                             typedGroups.push({ type: 'B', sum, items: [...g] });
                         } else {
-                            // Fix tanpa toleransi: max tercover diskon 50% = 70.000. Kelebihan tanpa diskon 50%.
                             const loss = Math.max(0, Math.ceil((sum - 70000) / 2));
                             nombok += loss;
                             if (sum > 70000) extraCost += loss;
@@ -884,18 +894,27 @@
                 }
                 : { isOpen: !!data, reason: "Admin sedang sibuk.", time: "", minPurchase32k: false };
             
+            storeStatusToggle.disabled = false;
+            storeStatusToggle.checked = currentStatus.isOpen;
             min32kToggle.checked = currentStatus.minPurchase32k === true;
 
             if (currentStatus.isOpen) {
-                btn.style.backgroundColor = '#1F2A24';
-                btn.innerText = 'TUTUP TOKO';
+                storeSwitchCard.className = 'mb-4 p-3.5 border border-emerald-300 rounded-2xl bg-emerald-50/70 transition-colors';
+                text.className = 'block text-sm font-extrabold text-emerald-900';
                 text.innerText = '🟢 Toko: BUKA';
+                statusSubText.className = 'block text-[11px] font-semibold text-emerald-700 mt-0.5';
+                statusSubText.innerText = 'Pesanan baru aktif diterima';
                 reasonInput.disabled = false;
             } else {
-                btn.style.backgroundColor = '#9E3C3C';
-                btn.innerText = 'BUKA TOKO';
+                storeSwitchCard.className = 'mb-4 p-3.5 border border-rose-300 rounded-2xl bg-rose-50/80 transition-colors';
+                text.className = 'block text-sm font-extrabold text-rose-900';
                 text.innerText = '🔴 Toko: TUTUP';
-                reasonInput.disabled = true;
+                statusSubText.className = 'block text-[11px] font-semibold text-rose-700 mt-0.5';
+                statusSubText.innerText = currentStatus.time ? `Ditutup pukul ${currentStatus.time}` : 'Geser ke kanan untuk buka';
+                if (currentStatus.reason && !reasonInput.value) {
+                    reasonInput.value = currentStatus.reason;
+                }
+                reasonInput.disabled = false;
             }
         }, (err) => {
             window.__adminConnected = true;
@@ -907,22 +926,32 @@
             set(ref(db, 'store_status'), currentStatus);
         };
 
-        btn.onclick = () => {
-            if (currentStatus.isOpen) {
-                const now = new Date();
-                const timeString = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
-                set(ref(db, 'store_status'), { 
-                    isOpen: false, 
-                    reason: reasonInput.value ? reasonInput.value : "Admin sedang ada kesibukan lain.", 
-                    time: timeString,
-                    minPurchase32k: currentStatus.minPurchase32k
-                });
-            } else {
+        storeStatusToggle.onchange = (e) => {
+            const willOpen = e.target.checked;
+            if (willOpen) {
                 set(ref(db, 'store_status'), { 
                     isOpen: true, 
                     reason: "", 
                     time: "",
                     minPurchase32k: currentStatus.minPurchase32k
+                });
+            } else {
+                const now = new Date();
+                const timeString = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+                set(ref(db, 'store_status'), { 
+                    isOpen: false, 
+                    reason: reasonInput.value.trim() ? reasonInput.value.trim() : "Admin sedang ada kesibukan lain.", 
+                    time: timeString,
+                    minPurchase32k: currentStatus.minPurchase32k
+                });
+            }
+        };
+
+        // Update alasan tutup secara real-time jika diedit saat toko sedang tutup
+        reasonInput.onchange = () => {
+            if (!currentStatus.isOpen) {
+                update(ref(db, 'store_status'), {
+                    reason: reasonInput.value.trim() ? reasonInput.value.trim() : "Admin sedang ada kesibukan lain."
                 });
             }
         };
