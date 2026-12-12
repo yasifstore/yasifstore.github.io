@@ -80,7 +80,8 @@
 
     <script>
         var antiCache = new Date().getTime();
-        document.write('<script src="data.js?v=' + antiCache + '"><\/script>');
+        document.write('<script src="gate.js?v=' + antiCache + '"><\/script>');
+        document.write('<script src="api.js?v=' + antiCache + '"><\/script>');
     </script>
 
     <script>
@@ -319,6 +320,22 @@
         //   { name, originalPrice (harga normal Regular), isAvailable, isCombo }
         // Harga Large & promo TIDAK diambil dari API (pakai data sendiri / rumus yang sudah ada).
         function adaptKopkenItems(apiData) {
+            // Bentuk titipkopi: { ok, data: [{ name, officialPrice, available }] }
+            if (apiData && Array.isArray(apiData.data) && apiData.data.some(it => it && it.officialPrice !== undefined)) {
+                // Mantan >= 24.000 = store premium. Di bawah itu = store biasa.
+                const kkm = apiData.data.find(it => it && String(it.name).toLowerCase().trim() === 'kopi kenangan mantan');
+                const isPremium = !!kkm && Number(kkm.officialPrice) >= 24000;
+                return apiData.data
+                    .filter(it => it && it.name)
+                    .map(it => ({
+                        name: it.name,
+                        // Store biasa: kirim 0 supaya pakai harga data.js
+                        originalPrice: isPremium ? Number(it.officialPrice) || 0 : 0,
+                        isAvailable: it.available !== false,
+                        isCombo: false
+                    }));
+            }
+
             // Bentuk Bintang Store: { categories: [{ categoryName, items: [...] }] }
             if (apiData && Array.isArray(apiData.categories)) {
                 const seen = new Set();
@@ -386,11 +403,12 @@
                 try {
                     const outletIdParam = (storeId !== null && storeId !== undefined && storeId !== '') ? `&outletId=${encodeURIComponent(storeId)}` : '';
                     const url = `${KOPKEN_API_URL}?storeCode=${encodeURIComponent(storeCode)}${outletIdParam}&_t=${Date.now()}`;
+                    await window.yasifSession();
                     const ctrl = new AbortController();
                     const timer = setTimeout(() => ctrl.abort(), 15000);
                     let response;
                     try {
-                        response = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+                        response = await window.yasifFetch(url, { signal: ctrl.signal });
                     } catch (netErr) {
                         clearTimeout(timer);
                         const e = new Error(netErr && netErr.name === 'AbortError' ? 'Timeout 15 detik' : 'Gagal konek ke server');
@@ -417,10 +435,10 @@
 
                     // Ambil hanya menu satuan + status ready + harga normal Regular.
                     // Dikonversi ke format lama supaya syncLiveWithLocal() tidak perlu diubah.
-                    const liveItems = adaptKopkenItems(data);
+                    const liveItems = window.buildProducts(data);
 
                     if (liveItems.length > 0) {
-                        window.syncLiveWithLocal(liveItems);
+                        window.products = liveItems;
                         state.hasSyncedLiveMenu = true;
                         state.menuLoadStatus = 'success';
                         loadedSuccess = true;
@@ -438,7 +456,7 @@
             }
 
             if (!loadedSuccess) {
-                resetLocalProductsToBase();
+                window.products = [];
                 state.hasSyncedLiveMenu = false;
                 state.menuLoadStatus = 'error';
                 state.apiErrorStoreName = storeName || (state.selectedKKStore ? state.selectedKKStore.name : '');
@@ -1035,8 +1053,20 @@
 
         window.updateTempNote = function(value) { state.tempNote = value; }
 
+        window.muatOpsi = async function(product) {
+            try {
+                if (await window.loadOptions(product, resolveStoreCode(state.selectedKKStore))) {
+                    if (!product.sugars) state.tempSugar = null;
+                    else if (!product.sugars.includes(state.tempSugar)) state.tempSugar = product.defaultSugar;
+                    render();
+                }
+            } catch (e) { showToast('Pilihan ukuran gagal dimuat, coba buka lagi.', 'error'); }
+        };
+
         window.confirmAddToCart = function() {
             if (!state.activeProduct) return;
+            const p = state.activeProduct;
+            if (p.sizes && p.sizes.length && !p.optionsLoaded) return showToast('Tunggu, pilihan sedang dimuat.', 'error');
 
             let finalPrice = state.activeProduct.promoPrice;
             let finalOriginalPrice = state.activeProduct.originalPrice;
@@ -1103,6 +1133,7 @@
                 const baseProduct = window.products.find(p => p.name === item.name && p.brand === item.brand);
                 if (baseProduct) {
                     state.activeProduct = baseProduct;
+                    window.muatOpsi(baseProduct);
                     state.tempQty = item.quantity;
                     state.tempSize = item.size || null;
                     state.tempSugar = item.sugar || null;
@@ -2485,6 +2516,7 @@
                         state.tempJuwara = false;
                     }
                     state.activeProduct = product;
+                    window.muatOpsi(product);
                 } else {
                     safeBack();
                     return; 
