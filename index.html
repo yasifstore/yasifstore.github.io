@@ -43,12 +43,12 @@
             --brand-accent-dark: #4A1E1B;
             --brand-accent-soft: rgba(180, 58, 52, 0.09);
             --brand-accent-softer: rgba(180, 58, 52, 0.045);
-            --brand-accent-border: rgba(180, 58, 52, 0.2);
+            --brand-accent-border: rgba(180, 58, 52, 0.22);
             --brand-accent-contrast: #FFFDF8;
         }
         body {
             min-height: 100vh;
-            background: linear-gradient(180deg, rgba(255,253,248,0.94) 0%, rgba(247,245,240,1) 45%, rgba(244,241,234,1) 100%);
+            background: linear-gradient(180deg, rgba(255,253,248,0.95) 0%, rgba(247,245,240,1) 45%, rgba(244,241,234,1) 100%);
         }
         .brand-text { color: var(--brand-accent) !important; }
         .brand-border { border-color: var(--brand-accent-border) !important; }
@@ -69,7 +69,7 @@
         }
         .premium-surface {
             background: rgba(255, 253, 248, 0.98) !important;
-            border: 1px solid rgba(25, 27, 24, 0.08) !important;
+            border: 1px solid rgba(25, 27, 24, 0.085) !important;
         }
         .diffused-backdrop { background: rgba(15, 17, 15, 0.68); }
         .luxury-panel {
@@ -109,20 +109,27 @@
 
     <script>
         // ============================================================
-        // KONFIGURASI UTAMA (SESUAIKAN DENGAN CLOUDFLARE MILIKMU)
+        // KONFIGURASI UTAMA
         // ============================================================
         const WORKER_BASE_URL = "https://yasif-kopken-api.yasif1sa123.workers.dev";
         const TURNSTILE_SITE_KEY = "0x4AAAAAAGsIhvL8rjmoAWqH";
         const ADMIN_WA = "6289678644962";
-        const WEB_VERSION = "2.0";
+        const WEB_VERSION = "2.1";
 
-        // Filter kategori / menu yang TIDAK ditampilkan di etalase (tidak bisa di-CO)
+        // Pengaturan efisiensi request API & konfirmasi store sebelumnya
+        const MENU_CACHE_TTL_MS = 5 * 60 * 1000;      // Cache menu lokal 5 menit (selaras cache Worker)
+        const STORE_RECONFIRM_MS = 15 * 60 * 1000;    // Jika balik lagi >= 15 menit, muncul popup konfirmasi cabang
+        const MANUAL_REFRESH_COOLDOWN_MS = 30 * 1000; // Jeda tombol refresh manual 30 detik agar tidak spam
+
+        // Kategori / menu yang TIDAK ditampilkan di etalase
         const EXCLUDED_KEYWORDS = [
             "bundling", "bundle", "combo", "kombo", "paket",
             "manual",
             "at home", "athome", "kenangan at home",
-            "mercant", "merch", "merchandise"
+            "mercant", "merch", "merchandise",
+            "air mineral", "mineral water"
         ];
+        const EXCLUDED_WATER_REGEX = /\b(aqua|le\s*minerale|pristine|equil|ades|mineral)\b/i;
 
         // ============================================================
         // CACHE VERSION & STATE AWAL
@@ -139,16 +146,23 @@
         let parsedCart = safeParseJSON(localStorage.getItem("yasif_cart"), []);
         if (!Array.isArray(parsedCart)) parsedCart = [];
 
-        let parsedStore = safeParseJSON(localStorage.getItem("yasif_store"), null);
-        if (parsedStore && !parsedStore.code) {
-            parsedStore = null;
+        // Baca riwayat store terakhir beserta waktu terakhir digunakan
+        let savedStoreRecord = safeParseJSON(localStorage.getItem("yasif_store_record"), null);
+        if (!savedStoreRecord) {
+            const legacyStore = safeParseJSON(localStorage.getItem("yasif_store"), null);
+            if (legacyStore && legacyStore.code) {
+                savedStoreRecord = { store: legacyStore, lastUsedAt: 0 };
+            }
+        }
+        if (savedStoreRecord && (!savedStoreRecord.store || !savedStoreRecord.store.code)) {
+            savedStoreRecord = null;
+            localStorage.removeItem("yasif_store_record");
             localStorage.removeItem("yasif_store");
         }
 
         let savedHistoryIds = safeParseJSON(localStorage.getItem("yasif_order_history"), []);
         if (!Array.isArray(savedHistoryIds)) savedHistoryIds = [];
 
-        // Session ticket dari Worker (berlaku 1 jam, tersimpan di sessionStorage tab)
         let savedSession = safeParseJSON(sessionStorage.getItem("yasif_api_session"), null);
         if (!savedSession || !savedSession.ticket || Date.now() > (Number(savedSession.exp) - 30000)) {
             savedSession = null;
@@ -168,22 +182,25 @@
             kkStores: [],
             isLoadingStores: false,
             storesError: "",
-            selectedKKStore: parsedStore,
-            storeLocation: parsedStore ? parsedStore.name : "",
+            selectedKKStore: null,        // Sengaja null saat baru buka agar tidak langsung fetch menu
+            savedStoreRecord: savedStoreRecord,
+            storeLocation: "",
             storeSearchQuery: "",
             showStoreSearch: false,
+            showStoreReconfirmModal: false,
 
             liveProducts: [],
             activeCategory: "all",
             isLoadingMenu: false,
             menuLoadStatus: "idle", // idle | loading | success | error
+            menuLastFetchedAt: 0,
+            lastManualRefreshAt: 0,
             lastApiError: "",
             searchQuery: "",
 
             // Product Options Modal (/api/options)
             activeProduct: null,
             isLoadingOptions: false,
-            optionsError: "",
             optionsData: null,
             selectedDims: {},      // { [dimension_code]: String(value) }
             selectedNotes: {},     // { [option_type]: String(value) }
@@ -218,11 +235,129 @@
             orderHistoryIds: savedHistoryIds,
             orderHistoryMap: {},
             confirmDialog: null,
-            previewProofImage: null
+            previewProofImage: null,
+            hasBootedSession: false
         };
 
         // ============================================================
-        // HELPERS & RUMUS HARGA
+        // NAVIGASI TOMBOL BACK HP (HISTORY STACK)
+        // ============================================================
+        const navStack = [];
+
+        function pushNavEntry(type) {
+            navStack.push(type);
+            try {
+                window.history.pushState({ yasifNav: type, depth: navStack.length }, "");
+            } catch {}
+        }
+
+        function closeTopStateByType(type) {
+            if (type === "proof") state.previewProofImage = null;
+            else if (type === "confirm") state.confirmDialog = null;
+            else if (type === "voucher") state.showVoucherMismatchModal = false;
+            else if (type === "schedule") state.showScheduleWarning = false;
+            else if (type === "store_change") { state.showStoreChangeConfirm = false; state.pendingStoreCode = null; }
+            else if (type === "avail_warn") state.showAvailabilityWarning = false;
+            else if (type === "store_reconfirm") state.showStoreReconfirmModal = false;
+            else if (type === "order_confirm") state.activeOrderConfirm = null;
+            else if (type === "store_search") state.showStoreSearch = false;
+            else if (type === "product") { state.activeProduct = null; state.optionsData = null; state.editingCartItemId = null; }
+            else if (type === "cart") state.showCart = false;
+            else if (type === "history") state.showHistory = false;
+            else if (type === "tutorial") state.showTutorial = false;
+            else if (type === "menu_view") {
+                // Kembali dari tampilan menu ke halaman utama pilih store (tanpa keluar web)
+                state.selectedKKStore = null;
+                state.storeLocation = "";
+                state.menuLoadStatus = "idle";
+            }
+        }
+
+        window.closeModalBack = function(type) {
+            const idx = navStack.lastIndexOf(type);
+            if (idx !== -1 && idx === navStack.length - 1 && window.history.state && window.history.state.yasifNav === type) {
+                window.history.back();
+                return;
+            }
+            if (idx !== -1) navStack.splice(idx, 1);
+            closeTopStateByType(type);
+            render();
+        };
+
+        window.addEventListener("popstate", () => {
+            if (navStack.length > 0) {
+                const top = navStack.pop();
+                closeTopStateByType(top);
+                render();
+                return;
+            }
+            // Fallback jika ada modal terbuka di luar stack
+            const fallbackOrder = [
+                ["previewProofImage", "proof"],
+                ["confirmDialog", "confirm"],
+                ["showVoucherMismatchModal", "voucher"],
+                ["showScheduleWarning", "schedule"],
+                ["showStoreChangeConfirm", "store_change"],
+                ["showAvailabilityWarning", "avail_warn"],
+                ["showStoreReconfirmModal", "store_reconfirm"],
+                ["activeOrderConfirm", "order_confirm"],
+                ["showStoreSearch", "store_search"],
+                ["activeProduct", "product"],
+                ["showCart", "cart"],
+                ["showHistory", "history"],
+                ["showTutorial", "tutorial"],
+            ];
+            for (const [prop, type] of fallbackOrder) {
+                if (state[prop]) {
+                    closeTopStateByType(type);
+                    render();
+                    return;
+                }
+            }
+        });
+
+        window.openStoreSearch = function() {
+            if (!state.kkStores.length && !state.isLoadingStores) {
+                loadStoresFromApi();
+            }
+            state.storeSearchQuery = "";
+            if (!state.showStoreSearch) {
+                state.showStoreSearch = true;
+                pushNavEntry("store_search");
+            }
+            render();
+            setTimeout(() => document.getElementById("modalStoreSearch")?.focus(), 60);
+        };
+
+        window.openCartModal = function() {
+            if (!state.showCart) {
+                state.showCart = true;
+                pushNavEntry("cart");
+            }
+            render();
+        };
+
+        window.openHistoryModal = function() {
+            if (typeof window.syncOrderHistoryFromFirebase === "function") {
+                window.syncOrderHistoryFromFirebase();
+            }
+            if (!state.showHistory) {
+                state.showHistory = true;
+                pushNavEntry("history");
+            }
+            render();
+        };
+
+        window.openTutorialModal = function() {
+            if (!state.showTutorial) {
+                state.showTutorial = true;
+                pushNavEntry("tutorial");
+            }
+            render();
+        };
+
+        // ============================================================
+        // HELPERS, FILTER & RUMUS HARGA
         // ============================================================
         const escapeHtml = (v) => String(v || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
         const formatPrice = (price) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(Number(price) || 0);
@@ -240,7 +375,9 @@
 
         function isExcludedText(text) {
             const lower = String(text || "").toLowerCase();
-            return EXCLUDED_KEYWORDS.some((kw) => lower.includes(kw));
+            if (EXCLUDED_KEYWORDS.some((kw) => lower.includes(kw))) return true;
+            if (EXCLUDED_WATER_REGEX.test(lower)) return true;
+            return false;
         }
 
         function isExcludedProduct(groupName, product) {
@@ -248,6 +385,27 @@
             if (isExcludedText(product.name)) return true;
             if (product.is_combo_v2 === true || product.is_mix_match === true) return true;
             return false;
+        }
+
+        function isJumboSizeText(text) {
+            return /\bjumbo\b/i.test(String(text || ""));
+        }
+
+        // Menu basic yang normalnya tanpa gula -> default No Sugar
+        function shouldDefaultNoSugar(productName) {
+            const n = String(productName || "").toLowerCase().trim();
+            const hasSweetFlavor = /(aren|caramel|hazelnut|vanilla|butterscotch|spanish|banana|taro|matcha|mocha|choco|pistachio|cheesecake|malt|speculoos|blueberry|bluebericano|strawberry|strawbericano|avocado|salted|creamy|honey|syrup|sweet|sugar|milk tea|thai tea|lemonade|hibiscus|frappe|shake)/i.test(n);
+            if (hasSweetFlavor) return false;
+            return /\b(americano|espresso|long black|cold brew|cappuccino|flat white|piccolo|caffe latte|cafe latte|latte|black tea|green tea|jasmine tea)\b/i.test(n);
+        }
+
+        function formatRelativeAge(ts) {
+            if (!ts) return "";
+            const mins = Math.floor((Date.now() - ts) / 60000);
+            if (mins < 1) return "Update barusan";
+            if (mins < 60) return `Update ${mins} menit lalu`;
+            const hrs = Math.floor(mins / 60);
+            return `Update ${hrs} jam lalu`;
         }
 
         function normalizeWaNumber(raw) {
@@ -296,6 +454,31 @@
             state.sessionTicket = "";
             state.sessionExp = 0;
             sessionStorage.removeItem("yasif_api_session");
+        }
+
+        // Menu cache lokal per cabang (5 menit) agar tidak boros request API
+        function readMenuCache(storeCode) {
+            const cached = safeParseJSON(localStorage.getItem(`yasif_menu_cache_${storeCode}`), null);
+            if (!cached || !Array.isArray(cached.products) || !cached.fetchedAt) return null;
+            if ((Date.now() - Number(cached.fetchedAt)) >= MENU_CACHE_TTL_MS) return null;
+            return cached;
+        }
+
+        function writeMenuCache(storeCode, products) {
+            try {
+                const payload = { fetchedAt: Date.now(), products };
+                localStorage.setItem(`yasif_menu_cache_${storeCode}`, JSON.stringify(payload));
+                return payload.fetchedAt;
+            } catch {
+                return Date.now();
+            }
+        }
+
+        function persistSelectedStoreRecord(store) {
+            const record = { store, lastUsedAt: Date.now() };
+            state.savedStoreRecord = record;
+            localStorage.setItem("yasif_store_record", JSON.stringify(record));
+            localStorage.setItem("yasif_store", JSON.stringify(store));
         }
 
         // ============================================================
@@ -425,8 +608,24 @@
             }
         }
 
-        async function fetchLiveMenu(store) {
+        async function fetchLiveMenu(store, { forceRefresh = false } = {}) {
             if (!store || !store.code) return false;
+
+            // Cek cache lokal 5 menit jika tidak forceRefresh
+            if (!forceRefresh) {
+                const cached = readMenuCache(store.code);
+                if (cached) {
+                    state.liveProducts = cached.products;
+                    state.activeCategory = "all";
+                    state.menuLastFetchedAt = cached.fetchedAt;
+                    state.menuLoadStatus = "success";
+                    state.isLoadingMenu = false;
+                    persistSelectedStoreRecord(store);
+                    render();
+                    return true;
+                }
+            }
+
             state.isLoadingMenu = true;
             state.menuLoadStatus = "loading";
             state.lastApiError = "";
@@ -473,14 +672,16 @@
 
                 state.liveProducts = collected;
                 state.activeCategory = "all";
+                state.menuLastFetchedAt = writeMenuCache(store.code, collected);
                 state.menuLoadStatus = "success";
                 state.isLoadingMenu = false;
+                persistSelectedStoreRecord(store);
                 render();
                 return true;
             } catch (err) {
                 state.isLoadingMenu = false;
                 if (err.message === "SESSION_REQUIRED" || err.message === "SESSION_EXPIRED") {
-                    state.pendingAfterSession = () => fetchLiveMenu(store);
+                    state.pendingAfterSession = () => fetchLiveMenu(store, { forceRefresh });
                     return false;
                 }
                 state.menuLoadStatus = "error";
@@ -491,28 +692,98 @@
         }
 
         async function bootAfterSession() {
+            if (state.hasBootedSession) return;
+            state.hasBootedSession = true;
+
+            // Muat daftar cabang (sudah dicache 1 jam di Worker)
             await loadStoresFromApi();
-            if (state.selectedKKStore) {
-                const matched = state.kkStores.find((s) => s.code === state.selectedKKStore.code);
-                if (matched) {
-                    state.selectedKKStore = matched;
-                    state.storeLocation = matched.name;
-                    localStorage.setItem("yasif_store", JSON.stringify(matched));
-                    if (state.menuLoadStatus !== "success" && state.menuLoadStatus !== "loading") {
-                        await fetchLiveMenu(matched);
-                    }
-                } else {
-                    state.selectedKKStore = null;
-                    state.storeLocation = "";
+
+            // Cek apakah user pernah memilih cabang sebelumnya
+            if (state.savedStoreRecord && state.savedStoreRecord.store) {
+                const matched = state.kkStores.find((s) => s.code === state.savedStoreRecord.store.code);
+                if (!matched) {
+                    state.savedStoreRecord = null;
+                    localStorage.removeItem("yasif_store_record");
                     localStorage.removeItem("yasif_store");
+                    render();
+                    return;
+                }
+                state.savedStoreRecord.store = matched;
+
+                const elapsed = Date.now() - Number(state.savedStoreRecord.lastUsedAt || 0);
+                if (elapsed < STORE_RECONFIRM_MS) {
+                    // Masih baru (< 15 menit): langsung buka cabang sebelumnya (pakai cache 5 menit jika masih segar)
+                    await enterStoreMenu(matched, { forceRefresh: false, showNotice: false });
+                } else {
+                    // Sudah >= 15 menit: tampilkan popup konfirmasi sebelum menembak API menu
+                    state.showStoreReconfirmModal = true;
+                    pushNavEntry("store_reconfirm");
                     render();
                 }
             }
+            // Jika pengguna baru (tidak ada savedStoreRecord): biarkan di halaman awal Pilih Store (0 request /api/products)
         }
 
+        // Jika pengguna meninggalkan tab > 15 menit lalu balik lagi, tawarkan refresh / konfirmasi cabang
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState !== "visible") return;
+            if (!hasValidSession() || !state.selectedKKStore) return;
+            const elapsed = Date.now() - Number(state.menuLastFetchedAt || 0);
+            if (elapsed >= STORE_RECONFIRM_MS && !state.showStoreReconfirmModal && !state.showCart && !state.activeProduct) {
+                state.showStoreReconfirmModal = true;
+                pushNavEntry("store_reconfirm");
+                render();
+            }
+        });
+
         // ============================================================
-        // PILIH CABANG
+        // PILIH CABANG & KONFIRMASI CABANG LAMA
         // ============================================================
+        async function enterStoreMenu(store, { forceRefresh = false, showNotice = true } = {}) {
+            const wasEmpty = !state.selectedKKStore;
+            state.selectedKKStore = store;
+            state.storeLocation = store.name;
+            state.storeSearchQuery = "";
+            state.searchQuery = "";
+            persistSelectedStoreRecord(store);
+
+            if (wasEmpty && navStack[navStack.length - 1] !== "menu_view") {
+                pushNavEntry("menu_view");
+            }
+
+            const ok = await fetchLiveMenu(store, { forceRefresh });
+            if (ok && showNotice) {
+                state.showAvailabilityWarning = true;
+                pushNavEntry("avail_warn");
+                render();
+            }
+        }
+
+        window.confirmSavedStoreContinue = async function() {
+            const saved = state.savedStoreRecord?.store || state.selectedKKStore;
+            if (state.showStoreReconfirmModal) {
+                const idx = navStack.lastIndexOf("store_reconfirm");
+                if (idx !== -1) navStack.splice(idx, 1);
+                state.showStoreReconfirmModal = false;
+            }
+            if (!saved) {
+                openStoreSearch();
+                return;
+            }
+            // Force refresh jika cache lokal sudah lewat 5 menit
+            const hasFreshCache = Boolean(readMenuCache(saved.code));
+            await enterStoreMenu(saved, { forceRefresh: !hasFreshCache, showNotice: false });
+        };
+
+        window.switchFromSavedStore = function() {
+            if (state.showStoreReconfirmModal) {
+                const idx = navStack.lastIndexOf("store_reconfirm");
+                if (idx !== -1) navStack.splice(idx, 1);
+                state.showStoreReconfirmModal = false;
+            }
+            openStoreSearch();
+        };
+
         window.selectStoreByCode = function(code) {
             const store = state.kkStores.find((s) => s.code === code);
             if (!store) return;
@@ -520,52 +791,118 @@
             if (state.selectedKKStore && state.selectedKKStore.code !== store.code && state.cart.length > 0) {
                 state.pendingStoreCode = store.code;
                 state.showStoreChangeConfirm = true;
+                pushNavEntry("store_change");
                 render();
                 return;
             }
-            executeStoreChange(store);
-        };
 
-        async function executeStoreChange(store) {
-            state.selectedKKStore = store;
-            state.storeLocation = store.name;
-            state.showStoreSearch = false;
-            state.storeSearchQuery = "";
-            state.searchQuery = "";
-            localStorage.setItem("yasif_store", JSON.stringify(store));
-            const ok = await fetchLiveMenu(store);
-            if (ok) {
-                state.showAvailabilityWarning = true;
-                render();
+            // Tutup modal pilih store
+            if (state.showStoreSearch) {
+                const idx = navStack.lastIndexOf("store_search");
+                if (idx !== -1) navStack.splice(idx, 1);
+                state.showStoreSearch = false;
             }
-        }
+            enterStoreMenu(store, { forceRefresh: false, showNotice: true });
+        };
 
         window.confirmStoreChange = function() {
             state.cart = [];
             state.acceptedVoucherSurcharge = false;
             saveCart();
-            state.showStoreChangeConfirm = false;
-            const store = state.kkStores.find((s) => s.code === state.pendingStoreCode);
+
+            const code = state.pendingStoreCode;
             state.pendingStoreCode = null;
-            if (store) executeStoreChange(store);
+            state.showStoreChangeConfirm = false;
+            state.showStoreSearch = false;
+            ["store_change", "store_search"].forEach((t) => {
+                const idx = navStack.lastIndexOf(t);
+                if (idx !== -1) navStack.splice(idx, 1);
+            });
+
+            const store = state.kkStores.find((s) => s.code === code);
+            if (store) enterStoreMenu(store, { forceRefresh: false, showNotice: true });
             showToast("Keranjang dikosongkan untuk cabang baru.", "error");
         };
 
         window.cancelStoreChange = function() {
-            state.showStoreChangeConfirm = false;
-            state.pendingStoreCode = null;
-            render();
+            closeModalBack("store_change");
         };
 
         window.manualRefreshStoreMenu = async function() {
             if (!state.selectedKKStore) return;
-            const ok = await fetchLiveMenu(state.selectedKKStore);
+            const diff = Date.now() - state.lastManualRefreshAt;
+            if (diff < MANUAL_REFRESH_COOLDOWN_MS) {
+                const waitSec = Math.ceil((MANUAL_REFRESH_COOLDOWN_MS - diff) / 1000);
+                showToast(`Data baru saja diperbarui. Coba lagi dalam ${waitSec} detik.`);
+                return;
+            }
+            state.lastManualRefreshAt = Date.now();
+            const ok = await fetchLiveMenu(state.selectedKKStore, { forceRefresh: true });
             if (ok) showToast("Stok & harga cabang diperbarui!");
         };
 
         // ============================================================
         // DETAIL PRODUK & OPSI REAL-TIME (/api/options)
         // ============================================================
+        function getFilteredDimValues(group) {
+            const gTitle = String(group?.dimension_text || "").toLowerCase();
+            const isSizeGroup = gTitle.includes("size") || gTitle.includes("ukuran");
+            const list = Array.isArray(group?.dimension_value_wordings) ? group.dimension_value_wordings : [];
+            if (!isSizeGroup) return list;
+            const filtered = list.filter((it) => !isJumboSizeText(it.value_text));
+            return filtered.length ? filtered : list;
+        }
+
+        function pickSmartDimDefault(group, productName, apiDefaultValue) {
+            const items = getFilteredDimValues(group);
+            if (!items.length) return "";
+            const gTitle = String(group?.dimension_text || "").toLowerCase();
+
+            // 1. Temperature -> default Ice
+            if (gTitle.includes("temp") || gTitle.includes("suhu")) {
+                const ice = items.find((i) => /\b(ice|iced|cold)\b/i.test(i.value_text));
+                if (ice) return String(ice.value);
+            }
+
+            // 2. Size -> default Regular, kecuali kalau hanya ada Large maka pakai Large
+            if (gTitle.includes("size") || gTitle.includes("ukuran")) {
+                const reg = items.find((i) => /\bregular\b/i.test(i.value_text));
+                if (reg) return String(reg.value);
+                const lrg = items.find((i) => /\blarge\b/i.test(i.value_text));
+                if (lrg) return String(lrg.value);
+                return String(items[0].value);
+            }
+
+            // 3. Sugar -> default No Sugar untuk Americano/basic tanpa gula, lainnya Normal Sugar
+            if (gTitle.includes("sugar") || gTitle.includes("gula")) {
+                if (shouldDefaultNoSugar(productName)) {
+                    const noSugar = items.find((i) => /\bno\s*sugar\b/i.test(i.value_text));
+                    if (noSugar) return String(noSugar.value);
+                } else {
+                    const normalSugar = items.find((i) => /\bnormal\s*sugar\b/i.test(i.value_text));
+                    if (normalSugar) return String(normalSugar.value);
+                }
+            }
+
+            // 4. Beans -> default Kenangan Blend / non-Juwara
+            if (gTitle.includes("bean")) {
+                const std = items.find((i) => /kenangan\s*blend/i.test(i.value_text)) || items.find((i) => !/juwara/i.test(i.value_text));
+                if (std) return String(std.value);
+            }
+
+            // 5. Milk -> default Milk standar / non-Oatside
+            if (gTitle.includes("milk") || gTitle.includes("susu")) {
+                const std = items.find((i) => /^milk$/i.test(String(i.value_text || "").trim())) || items.find((i) => !/oatside/i.test(i.value_text));
+                if (std) return String(std.value);
+            }
+
+            // Fallback ke default API selama bukan yang sudah difilter (Jumbo)
+            if (apiDefaultValue !== undefined && items.some((i) => String(i.value) === String(apiDefaultValue))) {
+                return String(apiDefaultValue);
+            }
+            return String(items[0].value);
+        }
+
         window.openProductOptions = async function(productId) {
             const product = state.liveProducts.find((p) => p.id === String(productId));
             if (!product) return;
@@ -574,9 +911,9 @@
                 return;
             }
 
+            const alreadyOpen = Boolean(state.activeProduct);
             state.activeProduct = product;
             state.isLoadingOptions = true;
-            state.optionsError = "";
             state.optionsData = null;
             state.selectedDims = {};
             state.selectedNotes = {};
@@ -584,6 +921,8 @@
             state.tempNote = "";
             state.tempQty = 1;
             state.editingCartItemId = null;
+
+            if (!alreadyOpen) pushNavEntry("product");
             render();
 
             try {
@@ -594,21 +933,27 @@
                 const data = res?.upstream?.data || {};
                 state.optionsData = data;
 
-                // Default dimensions (Temperature, Size, Beans, Milk, Sugar)
+                // Smart defaults untuk dimensions
                 const defImpact = data.default_selection_impact_sku || {};
                 const dimGroups = data?.product_dimension_wording?.dimension_wordings || [];
                 dimGroups.forEach((g) => {
                     const code = String(g.dimension_code);
-                    const firstVal = g.dimension_value_wordings?.[0]?.value;
-                    state.selectedDims[code] = String(defImpact[code] ?? firstVal ?? "");
+                    state.selectedDims[code] = pickSmartDimDefault(g, product.name, defImpact[code]);
                 });
 
-                // Default notes (Ice Level, dll.)
+                // Smart defaults untuk notes (utamakan Normal Ice)
                 const defNotes = data.default_selection_notes || {};
                 (data.notes || []).forEach((nb) => {
                     (nb.groups || []).forEach((g) => {
                         const code = String(g.option_type);
-                        state.selectedNotes[code] = String(defNotes[code] ?? g.select_value ?? g.values?.[0] ?? "");
+                        const vals = g.values || [];
+                        const labels = g.display_value_texts || g.value_texts || [];
+                        const normIdx = labels.findIndex((t) => /\bnormal\b/i.test(String(t || "")));
+                        if (normIdx >= 0 && vals[normIdx] !== undefined) {
+                            state.selectedNotes[code] = String(vals[normIdx]);
+                        } else {
+                            state.selectedNotes[code] = String(defNotes[code] ?? g.select_value ?? vals[0] ?? "");
+                        }
                     });
                 });
 
@@ -620,18 +965,9 @@
                     state.pendingAfterSession = () => window.openProductOptions(productId);
                     return;
                 }
-                // Fallback mulus jika produk tidak punya options di API (misal roti/makanan tertentu)
                 state.optionsData = { base_product: product };
-                state.optionsError = "";
                 render();
             }
-        };
-
-        window.closeProductModal = function() {
-            state.activeProduct = null;
-            state.optionsData = null;
-            state.editingCartItemId = null;
-            render();
         };
 
         function resolveActiveVariant() {
@@ -660,14 +996,13 @@
             const variant = resolveActiveVariant();
             const allowedSkus = variant?.addon_skus ? new Set(variant.addon_skus.map(String)) : null;
 
-            // Bersihkan add-on yang tidak valid untuk kombinasi varian baru
             if (allowedSkus) {
                 Object.keys(state.selectedAddons).forEach((sku) => {
                     if (!allowedSkus.has(sku)) delete state.selectedAddons[sku];
                 });
             }
 
-            // Harga normal varian (price + discount_amount agar tetap hitung dari harga normal asli)
+            // Harga normal dasar varian (sudah mencakup Size, Oatside, Juwara Beans) -> KENA DISKON 50% + 4K
             let baseNormal = p ? p.originalPrice : 0;
             if (variant) {
                 baseNormal = Number(variant.price || 0) + Number(variant.discount_amount || 0);
@@ -675,7 +1010,7 @@
                 baseNormal = Math.max(Number(data.base_product.price || 0), baseNormal);
             }
 
-            // Hitung add-on terpilih
+            // Add-on (Syrup, Topping, dll.) -> HARGA NORMAL PENUH (tidak didiskon 50%)
             let addonNormalSum = 0;
             const pickedAddons = [];
             const addonGroups = data?.product_addon_wording?.addon_wordings || [];
@@ -691,9 +1026,8 @@
             });
 
             const unitNormal = baseNormal + addonNormalSum;
-            const unitPromo = calcPromoPrice(unitNormal);
+            const unitPromo = calcPromoPrice(baseNormal) + addonNormalSum;
 
-            // Ekstrak label untuk kompatibilitas dengan admin.html
             let sizeLabel = "";
             let sugarLabel = "";
             let tempLabel = "";
@@ -704,7 +1038,7 @@
             const dimGroups = data?.product_dimension_wording?.dimension_wordings || [];
             dimGroups.forEach((g) => {
                 const val = state.selectedDims[String(g.dimension_code)];
-                const chosen = (g.dimension_value_wordings || []).find((x) => String(x.value) === String(val));
+                const chosen = getFilteredDimValues(g).find((x) => String(x.value) === String(val));
                 if (!chosen) return;
                 const gTitle = String(g.dimension_text || "").toLowerCase();
                 const valText = String(chosen.value_text || "").trim();
@@ -723,7 +1057,6 @@
                 }
             });
 
-            // Notes (Ice Level, dll.)
             const pickedNotes = [];
             (data.notes || []).forEach((nb) => {
                 (nb.groups || []).forEach((g) => {
@@ -740,6 +1073,8 @@
             return {
                 variant,
                 allowedSkus,
+                baseNormal,
+                addonNormalSum,
                 unitNormal,
                 unitPromo,
                 sizeLabel,
@@ -786,7 +1121,9 @@
             if (info.tempLabel) noteParts.push(info.tempLabel);
             if (info.pickedNotes.length) noteParts.push(info.pickedNotes.join(", "));
             if (info.extraDetails.length) noteParts.push(info.extraDetails.join(", "));
-            if (info.pickedAddons.length) noteParts.push("Add-on: " + info.pickedAddons.map((a) => a.name).join(", "));
+            if (info.pickedAddons.length) {
+                noteParts.push("Add-on: " + info.pickedAddons.map((a) => `${a.name} (+${(a.normalPrice / 1000).toLocaleString("id-ID")}K)`).join(", "));
+            }
             if (state.tempNote.trim()) noteParts.push(state.tempNote.trim());
             const combinedNote = noteParts.join(" | ");
 
@@ -810,8 +1147,9 @@
                     name: state.activeProduct.name,
                     image: state.activeProduct.image,
                     brand: "Kopi Kenangan",
-                    originalPrice: info.unitNormal,
-                    promoPrice: info.unitPromo,
+                    originalPrice: info.baseNormal,       // Harga normal dasar (untuk voucher cap agar add-on full price tidak kena double surcharge)
+                    addonPriceTotal: info.addonNormalSum, // Harga normal add-on
+                    promoPrice: info.unitPromo,           // Harga promo dasar + add-on normal
                     quantity: state.tempQty,
                     size: info.sizeLabel,
                     sugar: info.sugarLabel,
@@ -823,9 +1161,7 @@
 
             state.acceptedVoucherSurcharge = false;
             saveCart();
-            state.activeProduct = null;
-            state.optionsData = null;
-            render();
+            closeModalBack("product");
             showToast("Masuk keranjang! 🛒");
         };
 
@@ -976,11 +1312,14 @@
         // ============================================================
         function openConfirmDialog({ title, message, confirmText = "Ya, Lanjutkan", cancelText = "Batal", onConfirm }) {
             state.confirmDialog = { title, message, confirmText, cancelText, onConfirm };
+            pushNavEntry("confirm");
             render();
         }
-        window.closeConfirmDialog = () => { state.confirmDialog = null; render(); };
+        window.closeConfirmDialog = () => closeModalBack("confirm");
         window.executeConfirmDialog = async () => {
             const dlg = state.confirmDialog;
+            const idx = navStack.lastIndexOf("confirm");
+            if (idx !== -1) navStack.splice(idx, 1);
             state.confirmDialog = null;
             render();
             if (dlg && typeof dlg.onConfirm === "function") await dlg.onConfirm();
@@ -1035,6 +1374,7 @@
             if (plan.isUnderMinB) return showToast(`Minimal pembelian promo saat ini ${formatPrice(plan.minPromoPrice)}.`, "error");
             if (plan.extraCost > 0 && !state.acceptedVoucherSurcharge) {
                 state.showVoucherMismatchModal = true;
+                pushNavEntry("voucher");
                 render();
                 return;
             }
@@ -1095,8 +1435,12 @@
                 state.cart = [];
                 state.acceptedVoucherSurcharge = false;
                 saveCart();
+
+                const cartIdx = navStack.lastIndexOf("cart");
+                if (cartIdx !== -1) navStack.splice(cartIdx, 1);
                 state.showCart = false;
                 state.activeOrderConfirm = savedOrder;
+                pushNavEntry("order_confirm");
                 showToast(`Pesanan masuk! Antrian #${savedOrder.queueNumber}`);
             } catch (err) {
                 console.error(err);
@@ -1112,6 +1456,14 @@
             if (!order) return window.open(`https://wa.me/${ADMIN_WA}`, "_blank");
             const msg = `Konfirmasi pesanan atas nama ${order.customerName}\nAntrian: #${order.queueNumber}\nNominal: ${formatPrice(order.totalPrice)}`;
             window.open(`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(msg)}`, "_blank");
+        };
+
+        window.openOrderConfirmFromHistory = function(orderId) {
+            const o = state.orderHistoryMap[orderId];
+            if (!o) return;
+            state.activeOrderConfirm = o;
+            pushNavEntry("order_confirm");
+            render();
         };
 
         window.cancelCustomerOrder = function(orderId) {
@@ -1157,33 +1509,37 @@
             const images = getOrderProofImages(order);
             if (!order || !images.length) return;
             state.previewProofImage = { images, index: idx, queueNumber: order.queueNumber || "", customerName: order.customerName || "" };
+            pushNavEntry("proof");
             render();
         };
-        window.closeProofPreview = () => { state.previewProofImage = null; render(); };
 
         // ============================================================
         // RENDER UI (SIMPEL, ELEGAN, MINIM WARNA RAMAI)
         // ============================================================
         function renderHeader() {
             const pendingCount = getPendingHistoryCount();
+            const totalHistory = state.orderHistoryIds.filter((id) => state.orderHistoryMap[id]).length;
             return `
                 <header class="fixed top-0 w-full z-40 glass">
-                    <div class="mx-auto max-w-6xl px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="font-heading text-sm sm:text-base font-bold tracking-[0.22em] uppercase text-foreground">YASIF STORE</span>
+                    <div class="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-heading text-sm sm:text-base font-bold tracking-[0.22em] uppercase text-foreground truncate">YASIF STORE</span>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button onclick="state.showTutorial=true; render()" class="px-3 py-1.5 rounded-full border border-border bg-surface text-[11px] font-semibold text-subtle hover:text-foreground">
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="openTutorialModal()" class="px-3 py-2 rounded-full border border-border bg-surface text-xs font-semibold text-subtle hover:text-foreground">
                                 Cara Order
                             </button>
-                            <button onclick="state.showHistory=true; if(window.syncOrderHistoryFromFirebase) window.syncOrderHistoryFromFirebase(); render()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-surface text-[11px] font-semibold text-foreground">
+                            <button onclick="openHistoryModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-sm ${pendingCount > 0 ? "brand-button" : "brand-button-soft"}">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
                                 <span>Riwayat</span>
-                                ${pendingCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-[#B43A34] text-white text-[9px] font-bold">${pendingCount}</span>` : ""}
+                                ${pendingCount > 0
+                                    ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-white text-[#4A1E1B] text-[11px] font-extrabold inline-flex items-center justify-center">${pendingCount}</span>`
+                                    : (totalHistory > 0 ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-[#4A1E1B]/12 text-[#4A1E1B] text-[11px] font-bold inline-flex items-center justify-center">${totalHistory}</span>` : "")}
                             </button>
                         </div>
                     </div>
                 </header>
-                <div class="h-14"></div>
+                <div class="h-16"></div>
             `;
         }
 
@@ -1205,35 +1561,61 @@
             `;
         }
 
-        function filterStoresList(query) {
-            const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-            const q = norm(query);
-            if (!q) return state.kkStores.slice(0, 30);
-            return state.kkStores.filter((s) => norm(s.name).includes(q) || norm(s.address).includes(q) || norm(s.code).includes(q)).slice(0, 50);
-        }
-
-        function renderStoreLanding() {
-            const list = filterStoresList(state.storeSearchQuery);
+        // Halaman utama saat BELUM memilih store (tidak langsung munculin store/menu + 2 tombol Pilih Store)
+        function renderNoStoreView() {
+            const lastStore = state.savedStoreRecord?.store || null;
             return `
-                <section class="mx-auto max-w-2xl px-4 sm:px-6 pt-8 sm:pt-14 pb-24">
-                    <div class="mb-6">
-                        <p class="text-[10px] uppercase tracking-[0.28em] brand-text font-bold mb-2">Kopi Kenangan · Promo 50% + 4K</p>
-                        <h1 class="font-heading text-3xl sm:text-5xl font-semibold text-foreground tracking-[-0.05em] leading-tight">Pilih Cabang Pengambilan</h1>
-                        <p class="text-xs sm:text-sm text-subtle mt-2">Menu, harga, dan ketersediaan stok diambil langsung sesuai cabang pilihanmu.</p>
+                <section class="mx-auto max-w-6xl px-4 sm:px-6 pt-5 pb-28 space-y-5">
+                    <!-- Kartu Atas (Hero Pilih Store) -->
+                    <div class="premium-surface rounded-[1.75rem] p-6 sm:p-8 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+                            <div class="max-w-xl">
+                                <p class="text-[11px] uppercase tracking-[0.26em] brand-text font-bold mb-2">Kopi Kenangan · Promo 50% + 4K</p>
+                                <h1 class="font-heading text-3xl sm:text-5xl font-semibold text-foreground tracking-[-0.05em] leading-[1.08]">
+                                    Pilih Store Kopi Kenangan Favoritmu
+                                </h1>
+                                <p class="text-xs sm:text-sm text-subtle mt-3 leading-relaxed">
+                                    Menu, ketersediaan stok, ukuran, dan harga promo mengikuti cabang pilihanmu secara real-time.
+                                </p>
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-2.5 shrink-0">
+                                <button onclick="openStoreSearch()" class="px-6 py-3.5 rounded-full brand-button text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                    <span>Pilih Store</span>
+                                </button>
+                                ${lastStore ? `
+                                    <button onclick="confirmSavedStoreContinue()" class="px-5 py-3.5 rounded-full brand-button-soft text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5">
+                                        <span>Lanjut: ${escapeHtml(lastStore.name)}</span>
+                                    </button>` : ""}
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="relative mb-4">
-                        <input id="landingStoreSearch" type="search" value="${escapeHtml(state.storeSearchQuery)}"
-                            oninput="state.storeSearchQuery = this.value; updateStoreListOnly()"
-                            placeholder="Ketik nama cabang, mall, atau alamat..."
-                            class="w-full bg-surface border border-border rounded-full py-3.5 px-5 text-sm focus:outline-none focus:border-[#B43A34]/40 text-foreground shadow-sm" />
-                    </div>
-
-                    <div id="landing-store-list" class="space-y-2.5">
-                        ${renderStoreItemsHtml(list)}
+                    <!-- Area Etalase Menu Kosong (Tombol Pilih Store kedua untuk kenyamanan pegang HP) -->
+                    <div class="premium-surface rounded-[1.75rem] border-dashed px-6 py-14 sm:py-20 text-center">
+                        <div class="w-14 h-14 rounded-full bg-[#B43A34]/10 text-[#B43A34] flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                        </div>
+                        <h2 class="font-heading text-xl sm:text-2xl font-semibold text-foreground tracking-[-0.03em] mb-1.5">
+                            Daftar Menu Belum Ditampilkan
+                        </h2>
+                        <p class="text-xs sm:text-sm text-subtle max-w-sm mx-auto leading-relaxed mb-6">
+                            Tentukan lokasi cabang Kopi Kenangan terlebih dahulu untuk melihat daftar menu dan stok yang tersedia.
+                        </p>
+                        <button onclick="openStoreSearch()" class="px-7 py-3.5 rounded-full brand-button text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2">
+                            <span>Pilih Store Sekarang</span>
+                            <span>→</span>
+                        </button>
                     </div>
                 </section>
             `;
+        }
+
+        function filterStoresList(query) {
+            const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+            const q = norm(query);
+            if (!q) return state.kkStores.slice(0, 35);
+            return state.kkStores.filter((s) => norm(s.name).includes(q) || norm(s.address).includes(q) || norm(s.code).includes(q)).slice(0, 50);
         }
 
         function renderStoreItemsHtml(list) {
@@ -1251,7 +1633,7 @@
                 return `<div class="premium-surface rounded-[1.5rem] p-8 text-center text-xs text-subtle">Cabang tidak ditemukan. Coba kata kunci lain.</div>`;
             }
             return list.map((s) => `
-                <button onclick="selectStoreByCode('${escapeHtml(s.code)}')" class="w-full text-left bg-surface hover:border-[#B43A34]/40 border border-border rounded-[1.25rem] p-4 flex items-start justify-between gap-3">
+                <button onclick="selectStoreByCode(decodeURIComponent('${encodeURIComponent(s.code)}'))" class="w-full text-left bg-surface hover:border-[#B43A34]/40 border border-border rounded-[1.25rem] p-4 flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h3 class="font-heading font-semibold text-sm sm:text-base text-foreground">${escapeHtml(s.name)}</h3>
                         <p class="text-xs text-subtle line-clamp-2 mt-0.5 leading-relaxed">${escapeHtml(s.address || s.code)}</p>
@@ -1263,50 +1645,72 @@
 
         window.updateStoreListOnly = function() {
             const list = filterStoresList(state.storeSearchQuery);
-            const el1 = document.getElementById("landing-store-list");
-            const el2 = document.getElementById("modal-store-list");
-            const html = renderStoreItemsHtml(list);
-            if (el1) el1.innerHTML = html;
-            if (el2) el2.innerHTML = html;
+            const el = document.getElementById("modal-store-list");
+            if (el) el.innerHTML = renderStoreItemsHtml(list);
         };
 
-        function renderMenuView() {
+        function getFilteredMenuProducts() {
             const q = state.searchQuery.trim().toLowerCase();
-            const categories = [...new Set(state.liveProducts.map((p) => p.category))];
-            const filtered = state.liveProducts.filter((p) => {
+            return state.liveProducts.filter((p) => {
                 const catOk = state.activeCategory === "all" || p.category === state.activeCategory;
                 const qOk = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
                 return catOk && qOk;
             });
+        }
+
+        window.selectCategoryByIndex = function(idx) {
+            if (idx === -1) state.activeCategory = "all";
+            else {
+                const cats = [...new Set(state.liveProducts.map((p) => p.category))];
+                state.activeCategory = cats[idx] || "all";
+            }
+            render();
+        };
+
+        window.updateMenuGridOnly = function() {
+            const grid = document.getElementById("menu-products-container");
+            if (!grid) return;
+            const filtered = getFilteredMenuProducts();
+            if (!filtered.length) {
+                grid.innerHTML = `<div class="premium-surface rounded-[1.5rem] p-10 text-center text-xs text-subtle">Menu tidak ditemukan.</div>`;
+                return;
+            }
+            grid.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">${filtered.map((p) => renderProductCard(p)).join("")}</div>`;
+        };
+
+        function renderMenuView() {
+            const categories = [...new Set(state.liveProducts.map((p) => p.category))];
+            const filtered = getFilteredMenuProducts();
+            const ageText = formatRelativeAge(state.menuLastFetchedAt);
 
             return `
                 <section class="mx-auto max-w-6xl px-4 sm:px-6 pt-5 pb-32">
                     <!-- Store Header Bar -->
                     <div class="premium-surface rounded-[1.5rem] p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold">Cabang Aktif · Harga Promo</p>
+                            <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold">Cabang Aktif · Harga Promo${ageText ? ` · ${escapeHtml(ageText)}` : ""}</p>
                             <h1 class="font-heading text-xl sm:text-2xl font-semibold text-foreground tracking-[-0.03em] truncate">${escapeHtml(state.selectedKKStore.name)}</h1>
                             <p class="text-[11px] text-subtle truncate mt-0.5">${escapeHtml(state.selectedKKStore.address || state.selectedKKStore.code)}</p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <button onclick="manualRefreshStoreMenu()" class="px-3.5 py-2 rounded-full bg-background border border-border text-xs font-semibold text-subtle hover:text-foreground">Refresh</button>
-                            <button onclick="state.showStoreSearch=true; state.storeSearchQuery=''; render()" class="px-4 py-2 rounded-full brand-button-soft text-xs font-semibold">Ganti Cabang</button>
+                            <button onclick="openStoreSearch()" class="px-4 py-2 rounded-full brand-button-soft text-xs font-semibold">Ganti Cabang</button>
                         </div>
                     </div>
 
                     <!-- Search & Category Rail -->
-                    <div class="sticky top-14 z-20 bg-background/95 backdrop-blur-sm py-2.5 mb-4 border-b border-border/60">
+                    <div class="sticky top-16 z-20 bg-background/95 backdrop-blur-sm py-2.5 mb-4 border-b border-border/60">
                         <input id="menuSearchInput" type="search" value="${escapeHtml(state.searchQuery)}"
-                            oninput="state.searchQuery = this.value; render()"
+                            oninput="state.searchQuery = this.value; updateMenuGridOnly()"
                             placeholder="Cari menu kopi, non-coffee, atau roti..."
                             class="w-full bg-surface border border-border rounded-full py-3 px-5 text-sm focus:outline-none focus:border-[#B43A34]/40 text-foreground mb-3" />
 
                         <div class="flex gap-2 overflow-x-auto hide-scroll pb-1">
-                            <button onclick="state.activeCategory='all'; render()" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${state.activeCategory === "all" ? "brand-button border-transparent" : "bg-surface border-border text-subtle"}">
+                            <button onclick="selectCategoryByIndex(-1)" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${state.activeCategory === "all" ? "brand-button border-transparent" : "bg-surface border-border text-subtle"}">
                                 Semua (${state.liveProducts.length})
                             </button>
-                            ${categories.map((cat) => `
-                                <button onclick="state.activeCategory='${escapeHtml(cat)}'; render()" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${state.activeCategory === cat ? "brand-button border-transparent" : "bg-surface border-border text-subtle"}">
+                            ${categories.map((cat, i) => `
+                                <button onclick="selectCategoryByIndex(${i})" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${state.activeCategory === cat ? "brand-button border-transparent" : "bg-surface border-border text-subtle"}">
                                     ${escapeHtml(cat)}
                                 </button>
                             `).join("")}
@@ -1318,15 +1722,19 @@
                             <p class="text-sm font-semibold text-foreground mb-1">Gagal memuat menu cabang</p>
                             <p class="text-xs text-subtle mb-4">${escapeHtml(state.lastApiError)}</p>
                             <div class="flex justify-center gap-2">
-                                <button onclick="manualRefreshStoreMenu()" class="px-5 py-2.5 rounded-full brand-button text-xs font-semibold">Coba Lagi</button>
-                                <button onclick="state.showStoreSearch=true; render()" class="px-5 py-2.5 rounded-full border border-border bg-surface text-xs font-semibold">Ganti Cabang</button>
+                                <button onclick="fetchLiveMenu(state.selectedKKStore, { forceRefresh: true })" class="px-5 py-2.5 rounded-full brand-button text-xs font-semibold">Coba Lagi</button>
+                                <button onclick="openStoreSearch()" class="px-5 py-2.5 rounded-full border border-border bg-surface text-xs font-semibold">Ganti Cabang</button>
                             </div>
                         </div>
-                    ` : filtered.length === 0 ? `
-                        <div class="premium-surface rounded-[1.5rem] p-10 text-center text-xs text-subtle">Menu tidak ditemukan.</div>
                     ` : `
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-                            ${filtered.map((p) => renderProductCard(p)).join("")}
+                        <div id="menu-products-container">
+                            ${filtered.length === 0 ? `
+                                <div class="premium-surface rounded-[1.5rem] p-10 text-center text-xs text-subtle">Menu tidak ditemukan.</div>
+                            ` : `
+                                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                                    ${filtered.map((p) => renderProductCard(p)).join("")}
+                                </div>
+                            `}
                         </div>
                     `}
                 </section>
@@ -1370,21 +1778,21 @@
 
             return `
                 <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5">
-                    <div class="absolute inset-0 diffused-backdrop" onclick="closeProductModal()"></div>
+                    <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('product')"></div>
                     <div class="luxury-panel w-full sm:max-w-[520px] sm:rounded-[2rem] rounded-t-[1.75rem] z-10 overflow-hidden flex flex-col max-h-[92vh]">
                         <div class="px-5 py-4 border-b border-border flex items-center justify-between gap-3 shrink-0">
                             <div class="min-w-0">
                                 <p class="text-[10px] uppercase tracking-[0.2em] brand-text font-bold">${escapeHtml(p.category)}</p>
                                 <h3 class="font-heading text-lg font-semibold text-foreground truncate">${escapeHtml(p.name)}</h3>
                             </div>
-                            <button onclick="closeProductModal()" class="w-9 h-9 rounded-full border border-border flex items-center justify-center text-subtle shrink-0">✕</button>
+                            <button onclick="closeModalBack('product')" class="w-9 h-9 rounded-full border border-border flex items-center justify-center text-subtle shrink-0">✕</button>
                         </div>
 
                         <div id="note-scroll-container" class="px-5 py-5 flex-1 overflow-y-auto space-y-5">
                             <div class="flex gap-3.5 items-center">
                                 ${p.image ? `<img src="${p.image}" alt="" class="w-20 h-20 rounded-2xl object-contain product-frame p-1 shrink-0" referrerpolicy="no-referrer" />` : ""}
                                 <div class="min-w-0">
-                                    <p class="text-xs text-subtle leading-relaxed">${escapeHtml(info?.variant?.display_description || p.description || "Sesuaikan ukuran, gula, dan add-on.")}</p>
+                                    <p class="text-xs text-subtle leading-relaxed">${escapeHtml(info?.variant?.display_description || p.description || "Sesuaikan ukuran, gula, dan catatan.")}</p>
                                     ${info ? `
                                         <div class="mt-1.5 flex items-baseline gap-2">
                                             <span class="text-lg font-bold brand-text">${formatPrice(info.unitPromo)}</span>
@@ -1396,11 +1804,15 @@
                             ${state.isLoadingOptions ? `
                                 <div class="py-10 text-center text-xs text-subtle">Memuat opsi ukuran & add-on dari API...</div>
                             ` : `
-                                ${dimGroups.map((g) => `
+                                <!-- 1. DIMENSI UTAMA (Temperature, Size [tanpa Jumbo], Beans, Milk, Sugar) -->
+                                ${dimGroups.map((g) => {
+                                    const values = getFilteredDimValues(g);
+                                    if (!values.length) return "";
+                                    return `
                                     <div>
                                         <label class="block text-[10px] uppercase tracking-[0.2em] text-subtle font-bold mb-2">${escapeHtml(g.dimension_text)}</label>
                                         <div class="flex flex-wrap gap-2">
-                                            ${(g.dimension_value_wordings || []).map((item) => {
+                                            ${values.map((item) => {
                                                 const active = state.selectedDims[String(g.dimension_code)] === String(item.value);
                                                 return `
                                                     <button type="button" onclick="selectDimOption('${g.dimension_code}', '${item.value}')"
@@ -1409,9 +1821,10 @@
                                                     </button>`;
                                             }).join("")}
                                         </div>
-                                    </div>
-                                `).join("")}
+                                    </div>`;
+                                }).join("")}
 
+                                <!-- 2. NOTES (Ice Level, otomatis hilang saat Hot) -->
                                 ${noteBlocks.map((nb) => (nb.groups || []).map((g) => {
                                     if (!isNoteGroupVisible(g)) return "";
                                     return `
@@ -1431,42 +1844,46 @@
                                         </div>`;
                                 }).join("")).join("")}
 
+                                <!-- 3. JUMLAH & CATATAN TAMBAHAN (DI ATAS ADD-ON) -->
+                                <div class="pt-3 border-t border-border space-y-3.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10px] uppercase tracking-[0.2em] text-subtle font-bold">Jumlah</span>
+                                        <div class="flex items-center gap-3 bg-background border border-border rounded-full p-1">
+                                            <button type="button" onclick="state.tempQty = Math.max(1, state.tempQty - 1); render()" class="w-8 h-8 rounded-full bg-surface font-bold">−</button>
+                                            <span class="text-sm font-bold w-6 text-center">${state.tempQty}</span>
+                                            <button type="button" onclick="state.tempQty += 1; render()" class="w-8 h-8 rounded-full brand-button font-bold">+</button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] uppercase tracking-[0.2em] text-subtle font-bold mb-2">Catatan Tambahan (Opsional)</label>
+                                        <textarea id="tempNoteInput" oninput="state.tempNote = this.value" placeholder="Contoh: Es dipisah, minta sedotan..."
+                                            class="w-full p-3.5 bg-surface border border-border rounded-2xl text-xs resize-none h-20 focus:outline-none focus:border-[#B43A34]/40">${escapeHtml(state.tempNote)}</textarea>
+                                    </div>
+                                </div>
+
+                                <!-- 4. ADD-ON (HARGA NORMAL PENUH) -->
                                 ${addonGroups.map((g) => {
                                     const items = (g.dimension_value_wordings || []).filter((it) => !info.allowedSkus || info.allowedSkus.has(String(it.addon_sku)));
                                     if (!items.length) return "";
                                     return `
-                                        <div>
-                                            <label class="block text-[10px] uppercase tracking-[0.2em] text-subtle font-bold mb-2">${escapeHtml(g.dimension_text)} (Opsional · Diskon 50%)</label>
+                                        <div class="pt-3 border-t border-border">
+                                            <label class="block text-[10px] uppercase tracking-[0.2em] text-subtle font-bold mb-2">${escapeHtml(g.dimension_text)} (Opsional · Harga Normal)</label>
                                             <div class="space-y-2">
                                                 ${items.map((it) => {
                                                     const sku = String(it.addon_sku);
                                                     const active = Boolean(state.selectedAddons[sku]);
-                                                    const addPromo = Math.floor(Number(it.addon_price || 0) * 0.5);
+                                                    const addNormalPrice = Number(it.addon_price || 0);
                                                     return `
                                                         <button type="button" onclick="toggleAddonOption('${g.dimension_code}', '${sku}', ${Boolean(g.only_one)})"
                                                             class="w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 ${active ? "brand-button-soft" : "bg-surface border-border"}">
                                                             <span class="text-xs font-semibold text-foreground">${escapeHtml(it.value_text)}</span>
-                                                            <span class="text-xs font-bold brand-text whitespace-nowrap">+${formatPrice(addPromo)}</span>
+                                                            <span class="text-xs font-bold brand-text whitespace-nowrap">+${formatPrice(addNormalPrice)}</span>
                                                         </button>`;
                                                 }).join("")}
                                             </div>
                                         </div>`;
                                 }).join("")}
-
-                                <div class="flex items-center justify-between pt-2 border-t border-border">
-                                    <span class="text-[10px] uppercase tracking-[0.2em] text-subtle font-bold">Jumlah</span>
-                                    <div class="flex items-center gap-3 bg-background border border-border rounded-full p-1">
-                                        <button type="button" onclick="state.tempQty = Math.max(1, state.tempQty - 1); render()" class="w-8 h-8 rounded-full bg-surface font-bold">−</button>
-                                        <span class="text-sm font-bold w-6 text-center">${state.tempQty}</span>
-                                        <button type="button" onclick="state.tempQty += 1; render()" class="w-8 h-8 rounded-full brand-button font-bold">+</button>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="block text-[10px] uppercase tracking-[0.2em] text-subtle font-bold mb-2">Catatan Tambahan</label>
-                                    <textarea id="tempNoteInput" oninput="state.tempNote = this.value" placeholder="Opsional..."
-                                        class="w-full p-3.5 bg-surface border border-border rounded-2xl text-xs resize-none h-20 focus:outline-none">${escapeHtml(state.tempNote)}</textarea>
-                                </div>
                             `}
                         </div>
 
@@ -1485,17 +1902,17 @@
             const list = filterStoresList(state.storeSearchQuery);
             return `
                 <div class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-5">
-                    <div class="absolute inset-0 diffused-backdrop" onclick="state.showStoreSearch=false; render()"></div>
+                    <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('store_search')"></div>
                     <div class="luxury-panel w-full sm:max-w-[520px] h-[88vh] sm:max-h-[82vh] rounded-t-[1.75rem] sm:rounded-[2rem] z-10 flex flex-col overflow-hidden">
                         <div class="px-5 py-4 border-b border-border shrink-0">
                             <div class="flex items-center justify-between mb-3">
-                                <h3 class="font-heading text-lg font-semibold text-foreground">Ganti Cabang</h3>
-                                <button onclick="state.showStoreSearch=false; render()" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
+                                <h3 class="font-heading text-lg font-semibold text-foreground">Pilih Cabang Kopi Kenangan</h3>
+                                <button onclick="closeModalBack('store_search')" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
                             </div>
                             <input id="modalStoreSearch" type="search" value="${escapeHtml(state.storeSearchQuery)}"
                                 oninput="state.storeSearchQuery = this.value; updateStoreListOnly()"
-                                placeholder="Cari nama cabang atau alamat..."
-                                class="w-full bg-background border border-border rounded-full py-3 px-4 text-sm focus:outline-none" />
+                                placeholder="Ketik nama cabang, mall, atau alamat..."
+                                class="w-full bg-background border border-border rounded-full py-3 px-4 text-sm focus:outline-none focus:border-[#B43A34]/40" />
                         </div>
                         <div id="modal-store-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-background">
                             ${renderStoreItemsHtml(list)}
@@ -1508,7 +1925,7 @@
         function renderFloatingCart() {
             return `
                 <div class="fixed bottom-5 w-full px-4 z-40 flex justify-center pointer-events-none">
-                    <button onclick="state.showCart=true; render()" class="cart-floating-pill pointer-events-auto text-white w-full max-w-[430px] rounded-full pl-3 pr-5 py-3 flex items-center justify-between shadow-float">
+                    <button onclick="openCartModal()" class="cart-floating-pill pointer-events-auto text-white w-full max-w-[430px] rounded-full pl-3 pr-5 py-3 flex items-center justify-between shadow-float">
                         <div class="bg-white font-bold w-9 h-9 rounded-full flex items-center justify-center text-sm shrink-0" style="color:var(--brand-accent-dark)">${getTotalItems()}</div>
                         <div class="flex flex-col items-start flex-1 ml-3.5">
                             <span class="text-[10px] uppercase tracking-[0.16em] text-white/70 font-semibold">${formatPrice(getTotalPrice())}</span>
@@ -1524,14 +1941,14 @@
             const plan = getVoucherPlan();
             return `
                 <div class="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-5">
-                    <div class="absolute inset-0 diffused-backdrop" onclick="state.showCart=false; render()"></div>
+                    <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('cart')"></div>
                     <div class="luxury-panel w-full md:max-w-[600px] h-[92vh] md:max-h-[86vh] md:rounded-[2rem] rounded-t-[1.75rem] z-10 flex flex-col overflow-hidden">
                         <div class="px-6 py-4 border-b border-border flex justify-between items-center shrink-0">
                             <div>
                                 <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold">Checkout</p>
                                 <h2 class="text-2xl font-heading font-semibold text-foreground">Keranjang</h2>
                             </div>
-                            <button onclick="state.showCart=false; render()" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
+                            <button onclick="closeModalBack('cart')" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
                         </div>
 
                         <div id="cart-scroll-container" class="flex-1 overflow-y-auto px-5 py-5 space-y-4">
@@ -1569,7 +1986,7 @@
                                     <label class="block text-[10px] uppercase tracking-[0.2em] text-subtle font-bold">Waktu Pesan</label>
                                     <div class="flex gap-2 rounded-full bg-background border border-border p-1">
                                         <button onclick="state.orderType='now'; render()" class="flex-1 py-2.5 rounded-full text-xs font-semibold ${state.orderType === "now" ? "brand-button" : "text-subtle"}">Sekarang</button>
-                                        <button onclick="if(state.orderType !== 'scheduled'){ state.showScheduleWarning=true; render(); }" class="flex-1 py-2.5 rounded-full text-xs font-semibold ${state.orderType === "scheduled" ? "brand-button" : "text-subtle"}">Jadwalkan</button>
+                                        <button onclick="if(state.orderType !== 'scheduled'){ state.showScheduleWarning=true; pushNavEntry('schedule'); render(); }" class="flex-1 py-2.5 rounded-full text-xs font-semibold ${state.orderType === "scheduled" ? "brand-button" : "text-subtle"}">Jadwalkan</button>
                                     </div>
                                     ${state.orderType === "scheduled" ? `
                                         <div class="flex overflow-x-auto gap-2 pb-1 hide-scroll">
@@ -1627,11 +2044,11 @@
             const orders = state.orderHistoryIds.map((id) => state.orderHistoryMap[id]).filter(Boolean);
             return `
                 <div class="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-5">
-                    <div class="absolute inset-0 diffused-backdrop" onclick="state.showHistory=false; render()"></div>
+                    <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('history')"></div>
                     <div class="luxury-panel w-full md:max-w-[580px] h-[88vh] md:max-h-[84vh] md:rounded-[2rem] rounded-t-[1.75rem] z-10 flex flex-col overflow-hidden">
                         <div class="px-6 py-4 border-b border-border flex justify-between items-center shrink-0">
                             <h2 class="text-xl font-heading font-semibold text-foreground">Riwayat Pesanan</h2>
-                            <button onclick="state.showHistory=false; render()" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
+                            <button onclick="closeModalBack('history')" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
                         </div>
                         <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-background">
                             ${orders.length === 0 ? `<div class="py-16 text-center text-xs text-subtle">Belum ada riwayat pesanan di perangkat ini.</div>` : orders.map((o) => {
@@ -1661,7 +2078,7 @@
                                             <div class="flex gap-2">
                                                 ${!isDone && !isProc ? `
                                                     <button onclick="cancelCustomerOrder('${o.id}')" class="px-3 py-1.5 rounded-full border border-border text-[11px] font-semibold text-subtle">Batalkan</button>
-                                                    <button onclick="state.activeOrderConfirm=state.orderHistoryMap['${o.id}']; render()" class="px-3.5 py-1.5 rounded-full brand-button text-[11px] font-semibold">Bayar / QRIS</button>
+                                                    <button onclick="openOrderConfirmFromHistory('${o.id}')" class="px-3.5 py-1.5 rounded-full brand-button text-[11px] font-semibold">Bayar / QRIS</button>
                                                 ` : (isDone ? `<button onclick="deleteCustomerHistoryItem('${o.id}')" class="px-3 py-1.5 rounded-full border border-border text-[11px] font-semibold text-subtle">Hapus</button>` : "")}
                                             </div>
                                         </div>
@@ -1680,9 +2097,9 @@
             const isWaiting = live.status !== "completed" && live.status !== "processing";
             return `
                 <div class="fixed inset-0 z-[140] flex items-center justify-center p-4">
-                    <div class="absolute inset-0 diffused-backdrop" onclick="state.activeOrderConfirm=null; render()"></div>
+                    <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('order_confirm')"></div>
                     <div class="luxury-panel w-full max-w-[400px] max-h-[92vh] overflow-y-auto rounded-[2rem] z-10 p-6 text-center relative">
-                        <button onclick="state.activeOrderConfirm=null; render()" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-border text-subtle">✕</button>
+                        <button onclick="closeModalBack('order_confirm')" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-border text-subtle">✕</button>
                         <p class="text-[11px] font-bold uppercase tracking-wider brand-text mb-1">Antrian #${escapeHtml(live.queueNumber)}</p>
                         <h3 class="font-heading text-2xl font-bold text-foreground mb-1">${isWaiting ? "Orderan Masuk" : live.status === "processing" ? "Sedang Diproses" : "Pesanan Selesai"}</h3>
                         <p class="text-xs text-subtle mb-4">Atas nama <strong>${escapeHtml(live.customerName)}</strong> · ${escapeHtml(live.storeName)}</p>
@@ -1696,7 +2113,7 @@
                             </div>
                             <button onclick="openPaymentConfirmationWA('${live.id}')" class="w-full py-3.5 brand-button rounded-full font-semibold text-sm mb-2">Konfirmasi ke Admin (WA)</button>
                             <a href="qris.png" download="QRIS-Yasif-Store.png" class="block w-full py-2.5 border border-border rounded-full text-xs font-semibold text-foreground">Download QRIS</a>
-                        ` : `<button onclick="state.activeOrderConfirm=null; render()" class="w-full py-3 brand-button rounded-full font-semibold text-sm">Tutup</button>`}
+                        ` : `<button onclick="closeModalBack('order_confirm')" class="w-full py-3 brand-button rounded-full font-semibold text-sm">Tutup</button>`}
                     </div>
                 </div>
             `;
@@ -1704,16 +2121,37 @@
 
         function renderAuxiliaryModals() {
             let html = "";
+            if (state.showStoreReconfirmModal) {
+                const st = state.savedStoreRecord?.store || state.selectedKKStore;
+                if (st) {
+                    html += `
+                        <div class="fixed inset-0 z-[105] flex items-center justify-center p-4">
+                            <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('store_reconfirm')"></div>
+                            <div class="luxury-panel w-full max-w-[390px] rounded-[2rem] z-10 p-6 text-center">
+                                <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold mb-1.5">Cabang Terakhir</p>
+                                <h3 class="font-heading text-xl font-semibold text-foreground mb-2">Masih pesan di cabang ini?</h3>
+                                <p class="text-xs text-subtle leading-relaxed mb-5">
+                                    Cabang sebelumnya: <strong class="text-foreground">${escapeHtml(st.name)}</strong>.<br>
+                                    Klik lanjut untuk memuat stok & harga terbaru.
+                                </p>
+                                <div class="flex gap-2.5">
+                                    <button onclick="switchFromSavedStore()" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Ganti Cabang</button>
+                                    <button onclick="confirmSavedStoreContinue()" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Ya, Lanjut</button>
+                                </div>
+                            </div>
+                        </div>`;
+                }
+            }
             if (state.showAvailabilityWarning) {
                 html += `
                     <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                        <div class="absolute inset-0 diffused-backdrop"></div>
+                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('avail_warn')"></div>
                         <div class="luxury-panel w-full max-w-[380px] rounded-[2rem] z-10 p-6 text-center">
                             <h3 class="font-heading text-xl font-semibold mb-2">${state.minPurchase32k ? "Info Promo Saat Ini" : "Waktu Proses Pesanan"}</h3>
                             <p class="text-xs text-subtle leading-relaxed mb-5">
                                 ${state.minPurchase32k ? "Voucher yang tersedia saat ini khusus minimal belanja Rp 33.000." : "Pesanan diproses sekitar 10–15 menit tergantung antrean."}
                             </p>
-                            <button onclick="state.showAvailabilityWarning=false; render()" class="w-full py-3 brand-button rounded-full text-sm font-semibold">Mengerti</button>
+                            <button onclick="closeModalBack('avail_warn')" class="w-full py-3 brand-button rounded-full text-sm font-semibold">Mengerti</button>
                         </div>
                     </div>`;
             }
@@ -1734,13 +2172,13 @@
             if (state.showScheduleWarning) {
                 html += `
                     <div class="fixed inset-0 z-[120] flex items-center justify-center p-4">
-                        <div class="absolute inset-0 diffused-backdrop"></div>
+                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('schedule')"></div>
                         <div class="luxury-panel w-full max-w-[390px] rounded-[2rem] z-10 p-6 text-center">
                             <h3 class="font-heading text-xl font-semibold mb-2">Pesan Jadwal</h3>
                             <p class="text-xs text-subtle leading-relaxed mb-5 text-left">Pesanan jadwal baru akan dibuat setelah kamu sampai di cabang dan konfirmasi ke barista. Jam yang dipilih hanya patokan di hari yang sama.</p>
                             <div class="flex gap-2.5">
-                                <button onclick="state.showScheduleWarning=false; render()" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Batal</button>
-                                <button onclick="state.orderType='scheduled'; state.showScheduleWarning=false; render()" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Lanjut</button>
+                                <button onclick="closeModalBack('schedule')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Batal</button>
+                                <button onclick="state.orderType='scheduled'; closeModalBack('schedule')" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Lanjut</button>
                             </div>
                         </div>
                     </div>`;
@@ -1749,13 +2187,13 @@
                 const plan = getVoucherPlan();
                 html += `
                     <div class="fixed inset-0 z-[130] flex items-center justify-center p-4">
-                        <div class="absolute inset-0 diffused-backdrop" onclick="state.showVoucherMismatchModal=false; render()"></div>
+                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('voucher')"></div>
                         <div class="luxury-panel w-full max-w-[390px] rounded-[2rem] z-10 p-6 text-center">
                             <h3 class="font-heading text-xl font-semibold mb-2">Penyesuaian Voucher</h3>
                             <p class="text-xs text-subtle leading-relaxed mb-5">Kombinasi menu melebihi batas nominal voucher sehingga ada biaya tambahan sebesar <strong class="brand-text">${formatPrice(plan.extraCost)}</strong>.</p>
                             <div class="flex gap-2.5">
-                                <button onclick="state.showVoucherMismatchModal=false; render()" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Edit Menu</button>
-                                <button onclick="state.acceptedVoucherSurcharge=true; state.showVoucherMismatchModal=false; render()" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Lanjut</button>
+                                <button onclick="closeModalBack('voucher')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Edit Menu</button>
+                                <button onclick="state.acceptedVoucherSurcharge=true; closeModalBack('voucher')" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Lanjut</button>
                             </div>
                         </div>
                     </div>`;
@@ -1763,7 +2201,7 @@
             if (state.showTutorial) {
                 html += `
                     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <div class="absolute inset-0 diffused-backdrop" onclick="state.showTutorial=false; render()"></div>
+                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('tutorial')"></div>
                         <div class="luxury-panel w-full max-w-[420px] rounded-[2rem] z-10 p-6">
                             <h3 class="font-heading text-2xl font-semibold mb-4">Cara Order</h3>
                             <ol class="text-xs text-subtle space-y-3 list-decimal pl-4 mb-6 leading-relaxed">
@@ -1772,7 +2210,7 @@
                                 <li>Isi nama pick up & nomor WA aktif, lalu klik Kirim Pesanan.</li>
                                 <li>Bayar via QRIS sesuai nominal, konfirmasi ke Admin WA, lalu pantau bukti pesanan di menu Riwayat.</li>
                             </ol>
-                            <button onclick="state.showTutorial=false; render()" class="w-full py-3 brand-button rounded-full text-sm font-semibold">Mengerti</button>
+                            <button onclick="closeModalBack('tutorial')" class="w-full py-3 brand-button rounded-full text-sm font-semibold">Mengerti</button>
                         </div>
                     </div>`;
             }
@@ -1794,12 +2232,12 @@
             if (state.previewProofImage) {
                 const src = state.previewProofImage.images[state.previewProofImage.index];
                 html += `
-                    <div class="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80" onclick="closeProofPreview()">
+                    <div class="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80" onclick="closeModalBack('proof')">
                         <div class="bg-surface rounded-2xl overflow-hidden max-w-md w-full p-3" onclick="event.stopPropagation()">
                             <img src="${src}" class="w-full max-h-[70vh] object-contain rounded-xl bg-black" />
                             <div class="flex gap-2 mt-3">
                                 <a href="${src}" download="Bukti-Pesanan.jpg" class="flex-1 py-2.5 brand-button rounded-full text-xs font-semibold text-center">Download</a>
-                                <button onclick="closeProofPreview()" class="flex-1 py-2.5 border border-border rounded-full text-xs font-semibold">Tutup</button>
+                                <button onclick="closeModalBack('proof')" class="flex-1 py-2.5 border border-border rounded-full text-xs font-semibold">Tutup</button>
                             </div>
                         </div>
                     </div>`;
@@ -1822,7 +2260,7 @@
                             <p class="text-sm text-subtle mb-4">${escapeHtml(state.closeReason || "Admin sedang istirahat sebentar.")}</p>
                             ${state.closeTime ? `<p class="text-xs text-subtle mb-5">Ditutup sejak ${escapeHtml(state.closeTime)}</p>` : ""}
                             <div class="space-y-2.5">
-                                <button onclick="state.showHistory=true; render()" class="w-full py-3 brand-button-soft rounded-full text-xs font-bold">Lihat Riwayat Pesanan</button>
+                                <button onclick="openHistoryModal()" class="w-full py-3 brand-button-soft rounded-full text-xs font-bold">Lihat Riwayat Pesanan</button>
                                 <a href="https://wa.me/${ADMIN_WA}" class="block w-full py-3 border border-border rounded-full text-xs font-semibold">Hubungi Admin</a>
                             </div>
                         </div>
@@ -1838,7 +2276,7 @@
             if (!hasValidSession()) {
                 mainContent = renderSessionGate();
             } else if (!state.selectedKKStore) {
-                mainContent = renderStoreLanding();
+                mainContent = renderNoStoreView();
             } else if (state.isLoadingMenu) {
                 mainContent = `<div class="min-h-[65vh] flex flex-col items-center justify-center text-center px-6"><p class="text-sm font-semibold text-foreground">Memuat menu ${escapeHtml(state.selectedKKStore.name)}...</p><p class="text-xs text-subtle mt-1">Mengambil stok & harga real-time</p></div>`;
             } else {
