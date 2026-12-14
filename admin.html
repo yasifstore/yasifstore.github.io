@@ -8,158 +8,269 @@
     <meta http-equiv="Expires" content="0" />
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#1F2A24">
-    <title>Admin Yasif Store</title>
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#F7F5F0">
+    <title>Admin — YASIF STORE</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        heading: ['"Outfit"', 'sans-serif'],
+                    },
+                    colors: {
+                        background: '#F7F5F0',
+                        surface: '#FFFFFF',
+                        foreground: '#1E1B18',
+                        border: '#E7E1D8',
+                        subtle: '#726C64',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(180deg, #FCFBF8 0%, #F7F5F0 50%, #F2EFE9 100%);
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #E7E1D8;
+        }
+        .card-clean {
+            background: #FFFFFF;
+            border: 1px solid #E7E1D8;
+            box-shadow: 0 10px 30px -22px rgba(30, 27, 24, 0.16);
+        }
+        .spec-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0.01em;
+        }
+        .copy-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid #E7E1D8;
+            background: #FAF9F6;
+            color: #726C64;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+        .copy-icon-btn:hover {
+            border-color: #B43A34;
+            color: #B43A34;
+            background: #FFF5F5;
+        }
+        .copy-icon-btn.copied {
+            border-color: #16A34A;
+            background: #DCFCE7;
+            color: #15803D;
+        }
+    </style>
 </head>
-<body class="bg-[#F7F5F0] min-h-screen p-2.5 sm:p-6 pb-16 text-gray-900">
+<body class="bg-background text-foreground antialiased pb-20">
+
+    <!-- TOP HEADER CERAH -->
+    <header class="fixed top-0 w-full z-40 glass">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="font-heading text-sm sm:text-base font-bold tracking-[0.2em] uppercase text-foreground truncate">YASIF STORE</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold uppercase tracking-wider text-amber-900">Admin</span>
+            </div>
+            <div id="topStorePill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-50 border border-border text-xs font-semibold text-subtle shrink-0">
+                <span id="topStoreDot" class="w-2.5 h-2.5 rounded-full bg-stone-400"></span>
+                <span id="topStoreLabel">Memuat...</span>
+            </div>
+        </div>
+    </header>
+    <div class="h-16"></div>
 
     <!-- BANNER ALERT ORDER BARU -->
-    <div id="newOrderBanner" class="hidden fixed top-3 left-3 right-3 z-50 max-w-lg mx-auto bg-[#1F2A24] text-white p-4 rounded-2xl shadow-2xl border border-emerald-400/40 flex items-center justify-between gap-3">
+    <div id="newOrderBanner" class="hidden fixed top-20 left-3 right-3 z-50 max-w-lg mx-auto bg-emerald-600 text-white p-4 rounded-2xl shadow-xl border border-emerald-400 flex items-center justify-between gap-3">
         <div class="min-w-0">
-            <p class="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">🔔 Orderan Baru Masuk!</p>
-            <p id="newOrderBannerText" class="text-sm font-extrabold truncate mt-0.5">Antrian baru masuk</p>
+            <p class="text-[10px] uppercase tracking-[0.18em] text-emerald-100 font-bold">Orderan Baru Masuk</p>
+            <p id="newOrderBannerText" class="text-sm font-bold truncate mt-0.5">Antrian baru masuk</p>
         </div>
-        <button onclick="document.getElementById('newOrderBanner').classList.add('hidden')" class="px-3 py-1.5 bg-white/15 hover:bg-white/25 rounded-full text-xs font-bold shrink-0">
+        <button onclick="document.getElementById('newOrderBanner').classList.add('hidden')" class="px-3.5 py-1.5 bg-white text-emerald-800 rounded-full text-xs font-bold shrink-0">
             Oke
         </button>
     </div>
 
-    <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-4 sm:gap-6 items-start">
-        
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 grid grid-cols-1 lg:grid-cols-[315px_1fr] gap-4 sm:gap-6 items-start">
+
         <!-- PANEL KONTROL TOKO -->
-        <div class="bg-white p-5 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] shadow-md text-center border border-gray-100 lg:sticky lg:top-6">
-            <h1 class="text-xl sm:text-2xl font-bold mb-3 text-gray-900">Admin Yasif Store</h1>
+        <aside class="space-y-3.5 lg:sticky lg:top-20">
+            <div class="card-clean p-5 rounded-[1.5rem] space-y-3.5">
+                <div>
+                    <p class="text-[10px] uppercase tracking-[0.22em] text-[#B43A34] font-bold">Kontrol Toko</p>
+                    <h1 class="font-heading text-xl font-bold text-foreground tracking-[-0.02em]">Pengaturan Harian</h1>
+                </div>
 
-            <!-- SWITCH STATUS TOKO (BUKA / TUTUP) -->
-            <div id="storeSwitchCard" class="mb-4 p-3.5 border border-gray-200 rounded-2xl bg-gray-50 transition-colors">
-                <div class="flex items-center justify-between gap-3">
-                    <div class="text-left">
-                        <span id="statusText" class="block text-sm font-extrabold text-gray-800">Memuat status...</span>
-                        <span id="statusSubText" class="block text-[11px] font-medium text-gray-500 mt-0.5">Geser switch untuk buka/tutup</span>
+                <!-- SWITCH STATUS TOKO -->
+                <div id="storeSwitchCard" class="p-3.5 border border-border rounded-2xl bg-stone-50 transition-colors">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="text-left">
+                            <span id="statusText" class="block text-sm font-bold text-foreground">Memuat status...</span>
+                            <span id="statusSubText" class="block text-[11px] text-subtle mt-0.5">Geser switch untuk buka/tutup</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="storeStatusToggle" class="sr-only peer" disabled>
+                            <div class="w-[52px] h-7 bg-rose-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+                    <input type="text" id="reasonInput" list="templateMalam" placeholder="Alasan tutup (jika ditutup)..." class="w-full mt-3 px-3.5 py-2.5 border border-border rounded-xl text-xs font-medium focus:outline-none focus:border-[#B43A34]/50 bg-white text-foreground">
+                    <datalist id="templateMalam">
+                        <option value="Admin sudah tepar dan tertidur nyenyak."></option>
+                        <option value="Admin sedang istirahat sebentar, buka lagi nanti ya."></option>
+                    </datalist>
+                </div>
+
+                <!-- PASSWORD WIFI HARI INI -->
+                <div class="p-3.5 border border-sky-200 rounded-2xl bg-sky-50/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="block text-xs font-bold text-sky-950">WiFi Kopi Kenangan Hari Ini</span>
+                            <span id="wifiSavedLabel" class="block text-[10px] font-semibold text-sky-700 mt-0.5">Username: kopikenangan</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-bold text-sky-700">Live</span>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="wifiPasswordInput" placeholder="Ketik password WiFi hari ini..." class="flex-1 min-w-0 px-3 py-2 border border-sky-200 rounded-xl text-xs font-semibold bg-white text-foreground focus:outline-none focus:border-sky-500">
+                        <button id="saveWifiBtn" type="button" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0">
+                            Simpan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PROMO TOGGLE -->
+                <div class="flex items-center justify-between p-3.5 border border-amber-200 rounded-2xl bg-amber-50/60">
+                    <div class="text-left pr-3">
+                        <span class="block text-xs font-bold text-amber-950">Promo (Min 33k)</span>
+                        <span class="block text-[11px] text-amber-800/80 mt-0.5">Khusus Voucher Min 50k</span>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                        <input type="checkbox" id="storeStatusToggle" class="sr-only peer" disabled>
-                        <div class="w-14 h-7 bg-rose-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-7 peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:bg-emerald-600"></div>
+                        <input type="checkbox" id="min32kToggle" class="sr-only peer">
+                        <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-sm after:transition-all peer-checked:bg-[#8B1E1E]"></div>
                     </label>
                 </div>
-                <input type="text" id="reasonInput" list="templateMalam" placeholder="Ketik alasan tutup di sini..." class="w-full mt-3 p-3 border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:border-emerald-700 bg-white shadow-sm">
-                <datalist id="templateMalam">
-                    <option value="Admin sudah tepar dan tertidur nyenyak."></option>
-                    <option value="Admin sedang istirahat sebentar, buka lagi nanti ya."></option>
-                </datalist>
-            </div>
 
-            <!-- PANEL NOTIFIKASI & STANDBY HP -->
-            <div class="mb-4 p-3.5 border border-emerald-200 rounded-2xl bg-emerald-50/60 text-left space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                    <div>
-                        <span class="block text-xs font-extrabold text-emerald-950">Notif & Suara Realtime</span>
-                        <span id="notifStatusLabel" class="block text-[10px] font-semibold text-emerald-700 mt-0.5">Klik aktifkan agar berbunyi</span>
+                <!-- PANEL NOTIFIKASI & STANDBY HP -->
+                <div class="p-3.5 border border-emerald-200 rounded-2xl bg-emerald-50/60 text-left space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="block text-xs font-bold text-emerald-950">Notif & Suara Realtime</span>
+                            <span id="notifStatusLabel" class="block text-[10px] font-semibold text-emerald-700 mt-0.5">Klik aktifkan agar berbunyi</span>
+                        </div>
+                        <button id="testSoundBtn" type="button" class="px-3 py-1 bg-white border border-emerald-200 rounded-full text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 shrink-0">
+                            Tes
+                        </button>
                     </div>
-                    <button id="testSoundBtn" type="button" class="px-2.5 py-1 bg-white border border-emerald-200 rounded-full text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 shrink-0">
-                        🔊 Tes
+                    <button id="enableNotifBtn" type="button" class="w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                        Aktifkan Suara & Notif HP
                     </button>
-                </div>
-                <button id="enableNotifBtn" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
-                    🔔 Aktifkan Suara & Notif HP
-                </button>
-                <div class="flex items-center justify-between pt-2 border-t border-emerald-200/70">
-                    <div>
-                        <span class="block text-[11px] font-bold text-gray-800">Layar Tetap Nyala</span>
-                        <span class="block text-[10px] text-gray-500">Cegah HP tidur saat standby</span>
+                    <div class="flex items-center justify-between pt-2.5 border-t border-emerald-200/70">
+                        <div>
+                            <span class="block text-[11px] font-bold text-foreground">Layar Tetap Nyala</span>
+                            <span class="block text-[10px] text-subtle">Cegah HP tidur saat standby</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="wakeLockToggle" class="sr-only peer">
+                            <div class="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:shadow-sm after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
                     </div>
-                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                        <input type="checkbox" id="wakeLockToggle" class="sr-only peer">
-                        <div class="w-10 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-                    </label>
                 </div>
             </div>
-
-            <div class="flex items-center justify-between p-3.5 border border-gray-200 rounded-2xl bg-gray-50/70">
-                <div class="text-left pr-3">
-                    <span class="block text-sm font-bold text-gray-800">Promo (Min 33k)</span>
-                    <span class="block text-[11px] font-medium text-gray-500 mt-0.5">Khusus Voucher Min 50k</span>
-                </div>
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input type="checkbox" id="min32kToggle" class="sr-only peer">
-                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                </label>
-            </div>
-        </div>
+        </aside>
 
         <!-- PANEL ANTREAN ORDERAN -->
-        <div class="bg-white p-3.5 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] shadow-md border border-gray-100">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 px-1">
+        <main class="card-clean p-4 sm:p-6 rounded-[1.5rem]">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
                 <div>
-                    <h2 class="text-lg sm:text-xl font-bold text-gray-900">Antrean Orderan Masuk</h2>
-                    <p class="text-[11px] sm:text-xs text-gray-500 mt-0.5">Belum bayar > 2 jam otomatis terhapus. Riwayat selesai tersimpan.</p>
+                    <p class="text-[10px] uppercase tracking-[0.22em] text-[#B43A34] font-bold">Order Queue</p>
+                    <h2 class="font-heading text-xl sm:text-2xl font-bold text-foreground tracking-[-0.02em]">Antrean Orderan Masuk</h2>
+                    <p class="text-[11px] text-subtle mt-0.5">Belum bayar > 2 jam otomatis terhapus. Bukti foto tersimpan 2 hari.</p>
                 </div>
-                <button id="clearDoneBtn" class="hidden text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-full hover:bg-rose-100">
+                <button id="clearDoneBtn" class="hidden text-[11px] font-bold text-[#8B1E1E] bg-rose-50 border border-rose-200 px-3.5 py-1.5 rounded-full hover:bg-rose-100">
                     Hapus Semua Selesai
                 </button>
             </div>
 
             <!-- FILTER TAB -->
-            <div class="grid grid-cols-4 gap-1 mb-4 bg-[#F7F5F0] p-1 rounded-full">
-                <button data-tab="waiting_payment" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all bg-[#1F2A24] text-white whitespace-nowrap">
+            <div class="grid grid-cols-4 gap-1 mb-4 bg-background border border-border p-1 rounded-full">
+                <button data-tab="waiting_payment" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all bg-[#8B1E1E] text-white whitespace-nowrap">
                     Menunggu (<span id="countWaiting">0</span>)
                 </button>
-                <button data-tab="processing" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-gray-600 whitespace-nowrap">
+                <button data-tab="processing" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-subtle whitespace-nowrap">
                     Proses (<span id="countProcessing">0</span>)
                 </button>
-                <button data-tab="completed" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-gray-600 whitespace-nowrap">
+                <button data-tab="completed" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-subtle whitespace-nowrap">
                     Selesai (<span id="countCompleted">0</span>)
                 </button>
-                <button data-tab="all" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-gray-600 whitespace-nowrap">
+                <button data-tab="all" class="tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-subtle whitespace-nowrap">
                     Semua (<span id="countAll">0</span>)
                 </button>
             </div>
 
             <!-- RINGKASAN PENDAPATAN & VOUCHER (KHUSUS TAB SELESAI) -->
-            <div id="completedSummary" class="hidden mb-4 space-y-3"></div>
+            <div id="completedSummary" class="hidden mb-4"></div>
 
-            <div id="ordersList" class="space-y-3.5">
-                <div class="text-center py-12 text-gray-400 text-sm">Memuat data pesanan...</div>
+            <div id="ordersList" class="space-y-4">
+                <div class="text-center py-12 text-subtle text-xs">Memuat data pesanan...</div>
             </div>
-        </div>
+        </main>
     </div>
 
     <!-- MODAL PREVIEW BUKTI PESANAN -->
-    <div id="adminProofModal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
-        <div class="bg-white w-full max-w-md rounded-[1.75rem] overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-2">
+    <div id="adminProofModal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+        <div class="bg-white w-full max-w-md rounded-[1.75rem] overflow-hidden shadow-2xl border border-border flex flex-col max-h-[90vh]">
+            <div class="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                    <p class="text-[10px] uppercase tracking-widest text-emerald-700 font-bold">Bukti Pesanan</p>
-                    <p id="adminProofModalTitle" class="text-sm font-bold text-gray-900 truncate"></p>
+                    <p class="text-[10px] uppercase tracking-[0.2em] text-emerald-700 font-bold">Bukti Pesanan</p>
+                    <p id="adminProofModalTitle" class="text-sm font-bold text-foreground truncate"></p>
                 </div>
-                <button type="button" onclick="document.getElementById('adminProofModal').classList.add('hidden')" class="w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 shrink-0">✕</button>
+                <button type="button" onclick="document.getElementById('adminProofModal').classList.add('hidden')" class="w-8 h-8 rounded-full border border-border flex items-center justify-center text-subtle shrink-0">✕</button>
             </div>
-            <div class="p-3 bg-gray-950 flex items-center justify-center overflow-auto flex-1">
+            <div class="p-3 bg-stone-900 flex items-center justify-center overflow-auto flex-1">
                 <img id="adminProofModalImg" src="" alt="Bukti Pesanan" class="max-w-full max-h-[64vh] object-contain rounded-xl" />
             </div>
-            <div id="adminProofNav" class="hidden px-4 py-2 bg-gray-950 border-t border-white/10 flex items-center justify-between gap-2">
+            <div id="adminProofNav" class="hidden px-4 py-2 bg-stone-900 border-t border-white/10 flex items-center justify-between gap-2">
                 <button type="button" onclick="stepAdminProofModal(-1)" class="px-3.5 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold">← Sebelumnya</button>
                 <span id="adminProofCounter" class="text-xs font-bold text-white/80">1 / 1</span>
                 <button type="button" onclick="stepAdminProofModal(1)" class="px-3.5 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold">Berikutnya →</button>
             </div>
-            <div class="p-3.5 border-t border-gray-100 flex gap-2">
+            <div class="p-3.5 border-t border-border flex gap-2">
                 <a id="adminProofDownloadBtn" href="#" download="bukti-pesanan.jpg" class="flex-1 py-2.5 rounded-full bg-emerald-600 text-white text-xs font-bold text-center">Download</a>
-                <button type="button" onclick="document.getElementById('adminProofModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-700">Tutup</button>
+                <button type="button" onclick="document.getElementById('adminProofModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-full border border-border text-xs font-bold text-foreground">Tutup</button>
             </div>
         </div>
     </div>
 
     <!-- MODAL KONFIRMASI ADMIN -->
     <div id="adminConfirmModal" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-        <div class="bg-white w-full max-w-sm rounded-[1.75rem] p-6 text-center shadow-2xl border border-gray-100">
-            <div class="w-12 h-12 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">⚠️</div>
-            <h3 id="adminConfirmTitle" class="text-lg font-bold text-gray-900 mb-1.5">Konfirmasi</h3>
-            <p id="adminConfirmMsg" class="text-xs text-gray-500 leading-relaxed mb-5"></p>
+        <div class="bg-white w-full max-w-sm rounded-[1.75rem] p-6 text-center shadow-2xl border border-border">
+            <h3 id="adminConfirmTitle" class="font-heading text-xl font-bold text-foreground mb-1.5">Konfirmasi</h3>
+            <p id="adminConfirmMsg" class="text-xs text-subtle leading-relaxed mb-5"></p>
             <div class="flex gap-2.5">
-                <button id="adminConfirmCancel" class="flex-1 py-3 rounded-full border border-gray-200 text-xs font-bold text-gray-700">Batal</button>
-                <button id="adminConfirmOk" class="flex-1 py-3 rounded-full bg-[#B43A34] text-white text-xs font-bold">Ya, Hapus</button>
+                <button id="adminConfirmCancel" class="flex-1 py-3 rounded-full border border-border text-xs font-bold text-foreground">Batal</button>
+                <button id="adminConfirmOk" class="flex-1 py-3 rounded-full bg-[#8B1E1E] text-white text-xs font-bold">Ya, Hapus</button>
             </div>
         </div>
     </div>
@@ -170,8 +281,8 @@
             if (!window.__adminConnected) {
                 var st = document.getElementById('statusText');
                 var ol = document.getElementById('ordersList');
-                if (st) st.innerText = '⚠️ Gagal terhubung ke server (cek koneksi / refresh)';
-                if (ol) ol.innerHTML = '<div class="text-center py-10 text-rose-600 text-xs font-semibold">Koneksi ke Firebase lambat atau terputus. Coba matikan/nyalakan internet lalu refresh halaman ini.</div>';
+                if (st) st.innerText = 'Gagal terhubung ke server';
+                if (ol) ol.innerHTML = '<div class="text-center py-10 text-[#B43A34] text-xs font-semibold">Koneksi ke Firebase lambat atau terputus. Coba cek internet lalu refresh halaman ini.</div>';
             }
         }, 7000);
     </script>
@@ -191,6 +302,7 @@
             measurementId: "G-P10WDJPSK4"
         };
 
+        const PUBLIC_SITE_URL = "https://yasif.store";
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
         const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
@@ -199,10 +311,15 @@
 
         const storeStatusToggle = document.getElementById('storeStatusToggle');
         const storeSwitchCard = document.getElementById('storeSwitchCard');
+        const topStoreDot = document.getElementById('topStoreDot');
+        const topStoreLabel = document.getElementById('topStoreLabel');
         const text = document.getElementById('statusText');
         const statusSubText = document.getElementById('statusSubText');
         const reasonInput = document.getElementById('reasonInput');
         const min32kToggle = document.getElementById('min32kToggle');
+        const wifiPasswordInput = document.getElementById('wifiPasswordInput');
+        const saveWifiBtn = document.getElementById('saveWifiBtn');
+        const wifiSavedLabel = document.getElementById('wifiSavedLabel');
         const ordersListEl = document.getElementById('ordersList');
         const completedSummaryEl = document.getElementById('completedSummary');
         const clearDoneBtn = document.getElementById('clearDoneBtn');
@@ -211,7 +328,7 @@
         const notifStatusLabel = document.getElementById('notifStatusLabel');
         const wakeLockToggle = document.getElementById('wakeLockToggle');
 
-        let currentStatus = { isOpen: true, reason: "", time: "", minPurchase32k: false };
+        let currentStatus = { isOpen: true, reason: "", time: "", minPurchase32k: false, wifiPassword: "", wifiUpdatedAt: "" };
         let allOrders = [];
         let activeTab = 'waiting_payment';
         let isInitialOrdersLoad = true;
@@ -222,16 +339,94 @@
         const formatPrice = (price) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price ? price : 0);
         const escapeHtml = (value) => String(value ? value : '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-        // --- SISTEM NOTIFIKASI SUARA, GETAR, BANNER & WAKE LOCK ---
+        // --- ICON SVG COPY & CENTANG ---
+        const COPY_SVG = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>`;
+        const CHECK_SVG = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>`;
+
+        window.copyEncodedText = async function(btnEl, encodedText) {
+            const raw = decodeURIComponent(encodedText || '');
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(raw);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = raw;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    ta.remove();
+                }
+                if (btnEl) {
+                    const oldHtml = btnEl.innerHTML;
+                    btnEl.classList.add('copied');
+                    btnEl.innerHTML = CHECK_SVG;
+                    setTimeout(() => {
+                        btnEl.classList.remove('copied');
+                        btnEl.innerHTML = oldHtml;
+                    }, 1400);
+                }
+            } catch (e) {
+                alert('Gagal menyalin teks.');
+            }
+        };
+
+        function copyBtnHtml(rawText, title = 'Salin') {
+            return `<button type="button" title="${escapeHtml(title)}" onclick="copyEncodedText(this, '${encodeURIComponent(String(rawText || ''))}')" class="copy-icon-btn">${COPY_SVG}</button>`;
+        }
+
+        // --- PARSER KELENGKAPAN MENU (ICE/HOT, SIZE, SUGAR, ICE LEVEL, UPGRADE, ADD-ON, CATATAN) ---
+        function parseItemDetails(item) {
+            let temp = item.temperature ? String(item.temperature).trim() : '';
+            let iceLevel = item.iceLevel ? String(item.iceLevel).trim() : '';
+            const addons = Array.isArray(item.addons)
+                ? item.addons.map(a => typeof a === 'string' ? a : (a?.name || '')).filter(Boolean)
+                : [];
+            const extraSpecs = [];
+            const customerNotes = [];
+
+            const rawNote = String(item.note || '').trim();
+            if (rawNote) {
+                const segments = rawNote.split('|').map(s => s.trim()).filter(Boolean);
+                segments.forEach(seg => {
+                    if (/^(ice|iced|hot|cold)$/i.test(seg)) {
+                        if (!temp) temp = /^hot$/i.test(seg) ? 'Hot' : 'Ice';
+                    } else if (/^add-?on\s*:/i.test(seg)) {
+                        const listText = seg.replace(/^add-?on\s*:/i, '').trim();
+                        listText.split(',').map(x => x.trim()).filter(Boolean).forEach(x => addons.push(x));
+                    } else if (/^(normal|less|no|extra)\s*ice$/i.test(seg)) {
+                        if (!iceLevel) iceLevel = seg;
+                    } else if (segments.length > 1 && /\b(normal|less|no|extra)\s*ice\b/i.test(seg)) {
+                        seg.split(',').map(x => x.trim()).filter(Boolean).forEach(sp => {
+                            if (/^(normal|less|no|extra)\s*ice$/i.test(sp) && !iceLevel) iceLevel = sp;
+                            else extraSpecs.push(sp);
+                        });
+                    } else {
+                        customerNotes.push(seg);
+                    }
+                });
+            }
+
+            return {
+                temp,
+                size: item.size ? String(item.size).trim() : '',
+                sugar: item.sugar ? String(item.sugar).trim() : '',
+                iceLevel,
+                oatside: Boolean(item.oatside),
+                juwara: Boolean(item.juwara),
+                extraSpecs,
+                addons,
+                customerNote: customerNotes.join(' • ')
+            };
+        }
+
+        // --- NOTIFIKASI SUARA, GETAR & WAKE LOCK ---
         function unlockAudioContext() {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             if (!AudioContextClass) return null;
-            if (!audioCtx) {
-                audioCtx = new AudioContextClass();
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume().catch(() => {});
-            }
+            if (!audioCtx) audioCtx = new AudioContextClass();
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
             return audioCtx;
         }
 
@@ -239,42 +434,35 @@
             try {
                 const ctx = unlockAudioContext();
                 if (!ctx) return;
-                const notes = [587.33, 880, 1174.66]; // D5 -> A5 -> D6
-                const repeats = [0, 0.55]; // Bunyi 2 kali biar jelas terdengar
-
-                repeats.forEach(repOffset => {
+                const notes = [587.33, 880, 1174.66];
+                [0, 0.55].forEach(repOffset => {
                     notes.forEach((freq, idx) => {
                         const startTime = ctx.currentTime + repOffset + (idx * 0.13);
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
                         osc.type = 'sine';
                         osc.frequency.setValueAtTime(freq, startTime);
-
                         gain.gain.setValueAtTime(0.001, startTime);
                         gain.gain.exponentialRampToValueAtTime(0.35, startTime + 0.02);
                         gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
-
                         osc.connect(gain);
                         gain.connect(ctx.destination);
                         osc.start(startTime);
                         osc.stop(startTime + 0.36);
                     });
                 });
-            } catch (e) {
-                console.error('Audio chime error:', e);
-            }
+            } catch (e) {}
         }
 
         function updateNotifUI() {
-            const hasNotifSupport = ('Notification' in window);
-            const perm = hasNotifSupport ? Notification.permission : 'unsupported';
+            const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
             if (perm === 'granted') {
-                notifStatusLabel.innerText = '✅ Notif HP & Suara Siap';
-                enableNotifBtn.innerText = '🔔 Suara & Notif Aktif';
-                enableNotifBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-bold shadow-sm';
+                notifStatusLabel.innerText = 'Notif HP & suara siap';
+                enableNotifBtn.innerText = 'Suara & Notif Aktif ✓';
+                enableNotifBtn.className = 'w-full py-2.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold';
             } else if (perm === 'denied') {
-                notifStatusLabel.innerText = '⚠️ Izin notif diblokir (suara tetap jalan)';
-                enableNotifBtn.innerText = '🔊 Aktifkan Suara Saja';
+                notifStatusLabel.innerText = 'Izin notif diblokir (suara tetap jalan)';
+                enableNotifBtn.innerText = 'Aktifkan Suara Saja';
             }
         }
 
@@ -282,22 +470,16 @@
             unlockAudioContext();
             playOrderChime();
             if ('Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
-                try {
-                    await Notification.requestPermission();
-                } catch (e) {}
+                try { await Notification.requestPermission(); } catch (e) {}
             }
-            if (navigator.vibrate) {
-                navigator.vibrate([200, 100, 200]);
-            }
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
             updateNotifUI();
         };
 
         testSoundBtn.onclick = () => {
             unlockAudioContext();
             playOrderChime();
-            if (navigator.vibrate) {
-                navigator.vibrate([250, 120, 250]);
-            }
+            if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
         };
 
         async function requestScreenWakeLock() {
@@ -308,42 +490,24 @@
             }
             try {
                 wakeLockSentinel = await navigator.wakeLock.request('screen');
-                wakeLockSentinel.addEventListener('release', () => {
-                    if (!wakeLockToggle.checked) wakeLockSentinel = null;
-                });
-            } catch (e) {
-                wakeLockToggle.checked = false;
-            }
+                wakeLockSentinel.addEventListener('release', () => { if (!wakeLockToggle.checked) wakeLockSentinel = null; });
+            } catch (e) { wakeLockToggle.checked = false; }
         }
 
         wakeLockToggle.onchange = async (e) => {
-            if (e.target.checked) {
-                await requestScreenWakeLock();
-            } else if (wakeLockSentinel) {
-                await wakeLockSentinel.release().catch(() => {});
-                wakeLockSentinel = null;
-            }
+            if (e.target.checked) await requestScreenWakeLock();
+            else if (wakeLockSentinel) { await wakeLockSentinel.release().catch(() => {}); wakeLockSentinel = null; }
         };
 
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && wakeLockToggle.checked) {
-                requestScreenWakeLock();
-            }
+            if (document.visibilityState === 'visible' && wakeLockToggle.checked) requestScreenWakeLock();
         });
-
-        // Buka kunci audio otomatis pada sentuhan pertama di halaman
-        document.addEventListener('pointerdown', () => {
-            unlockAudioContext();
-        }, { once: true });
-
+        document.addEventListener('pointerdown', () => { unlockAudioContext(); }, { once: true });
         updateNotifUI();
 
         function triggerNewOrderAlert(latestOrder, newCount) {
             playOrderChime();
-
-            if (navigator.vibrate) {
-                navigator.vibrate([300, 150, 300, 150, 400]);
-            }
+            if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 400]);
 
             const titleText = newCount > 1
                 ? `${newCount} Orderan Baru Masuk!`
@@ -359,53 +523,32 @@
 
             if ('Notification' in window && Notification.permission === 'granted') {
                 try {
-                    const notif = new Notification(titleText, {
-                        body: bodyText,
-                        tag: 'yasif-order-' + latestOrder.id,
-                        renotify: true
-                    });
-                    notif.onclick = function() {
-                        window.focus();
-                        notif.close();
-                    };
+                    const notif = new Notification(titleText, { body: bodyText, tag: 'yasif-order-' + latestOrder.id, renotify: true });
+                    notif.onclick = () => { window.focus(); notif.close(); };
                 } catch (e) {}
             }
         }
 
-        // --- MODAL KONFIRMASI ADMIN ---
         function openAdminConfirm(title, message, onOk) {
             const modal = document.getElementById('adminConfirmModal');
             document.getElementById('adminConfirmTitle').innerText = title;
             document.getElementById('adminConfirmMsg').innerText = message;
             modal.classList.remove('hidden');
-
-            document.getElementById('adminConfirmCancel').onclick = function() {
-                modal.classList.add('hidden');
-            };
-            document.getElementById('adminConfirmOk').onclick = async function() {
-                modal.classList.add('hidden');
-                await onOk();
-            };
+            document.getElementById('adminConfirmCancel').onclick = () => modal.classList.add('hidden');
+            document.getElementById('adminConfirmOk').onclick = async () => { modal.classList.add('hidden'); await onOk(); };
         }
 
         function isUnpaidExpired(order) {
             if (!order || order.status === 'completed' || order.status === 'processing') return false;
             const created = Number(order.createdAt ? order.createdAt : 0);
-            if (!created) return false;
-            return (Date.now() - created) >= TWO_HOURS_MS;
+            return created > 0 && (Date.now() - created) >= TWO_HOURS_MS;
         }
 
         function getOrderProofImages(order) {
             if (!order) return [];
-            if (Array.isArray(order.proofImages)) {
-                return order.proofImages.filter(Boolean);
-            }
-            if (order.proofImages && typeof order.proofImages === 'object') {
-                return Object.values(order.proofImages).filter(Boolean);
-            }
-            if (order.proofImage) {
-                return [order.proofImage];
-            }
+            if (Array.isArray(order.proofImages)) return order.proofImages.filter(Boolean);
+            if (order.proofImages && typeof order.proofImages === 'object') return Object.values(order.proofImages).filter(Boolean);
+            if (order.proofImage) return [order.proofImage];
             return [];
         }
 
@@ -419,15 +562,9 @@
                         const proofTime = Number(order.proofUploadedAt ? order.proofUploadedAt : (order.createdAt ? order.createdAt : 0));
                         if (proofTime > 0 && (Date.now() - proofTime) >= TWO_DAYS_MS) {
                             update(ref(db, `orders/${order.id}`), {
-                                proofImage: null,
-                                proofImages: null,
-                                proofUploadedAt: null,
-                                proofExpired: true
+                                proofImage: null, proofImages: null, proofUploadedAt: null, proofExpired: true
                             }).catch(() => {});
-                            order.proofImage = null;
-                            order.proofImages = null;
-                            order.proofUploadedAt = null;
-                            order.proofExpired = true;
+                            order.proofImage = null; order.proofImages = null; order.proofUploadedAt = null; order.proofExpired = true;
                         }
                     }
                     validOrders.push(order);
@@ -444,20 +581,13 @@
                     const img = new Image();
                     img.onerror = () => reject(new Error('File bukan gambar yang valid'));
                     img.onload = () => {
-                        let w = img.width;
-                        let h = img.height;
+                        let w = img.width, h = img.height;
                         if (w > maxDim || h > maxDim) {
-                            if (w >= h) {
-                                h = Math.round((h * maxDim) / w);
-                                w = maxDim;
-                            } else {
-                                w = Math.round((w * maxDim) / h);
-                                h = maxDim;
-                            }
+                            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                            else { w = Math.round((w * maxDim) / h); h = maxDim; }
                         }
                         const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
+                        canvas.width = w; canvas.height = h;
                         const ctx = canvas.getContext('2d');
                         ctx.fillStyle = '#FFFFFF';
                         ctx.fillRect(0, 0, w, h);
@@ -479,10 +609,7 @@
                 const order = allOrders.find(o => o.id === orderId);
                 const existingImages = getOrderProofImages(order);
                 const newImages = [];
-                for (let i = 0; i < files.length; i++) {
-                    const compressed = await compressImageToBase64(files[i]);
-                    newImages.push(compressed);
-                }
+                for (let i = 0; i < files.length; i++) newImages.push(await compressImageToBase64(files[i]));
                 const combined = [...existingImages, ...newImages];
                 await update(ref(db, `orders/${orderId}`), {
                     proofImages: combined,
@@ -491,7 +618,6 @@
                     proofExpired: null
                 });
             } catch (err) {
-                console.error(err);
                 alert('Gagal upload bukti pesanan: ' + (err.message || 'Coba foto lain'));
                 if (statusSpan) statusSpan.innerText = '';
             } finally {
@@ -500,36 +626,22 @@
         };
 
         window.deleteSingleProofImage = function(orderId, imgIndex) {
-            openAdminConfirm(
-                `Hapus Foto #${imgIndex + 1}?`,
-                'Foto bukti pesanan ini akan dihapus dari web pembeli. Data pesanan tidak terhapus.',
-                async () => {
-                    const order = allOrders.find(o => o.id === orderId);
-                    const images = getOrderProofImages(order);
-                    const updated = images.filter((_, i) => i !== imgIndex);
-                    await update(ref(db, `orders/${orderId}`), {
-                        proofImages: updated.length > 0 ? updated : null,
-                        proofImage: updated[0] || null,
-                        proofUploadedAt: updated.length > 0 ? (order.proofUploadedAt || Date.now()) : null,
-                        proofExpired: null
-                    });
-                }
-            );
+            openAdminConfirm(`Hapus Foto #${imgIndex + 1}?`, 'Foto bukti pesanan ini akan dihapus dari web pembeli.', async () => {
+                const order = allOrders.find(o => o.id === orderId);
+                const updated = getOrderProofImages(order).filter((_, i) => i !== imgIndex);
+                await update(ref(db, `orders/${orderId}`), {
+                    proofImages: updated.length > 0 ? updated : null,
+                    proofImage: updated[0] || null,
+                    proofUploadedAt: updated.length > 0 ? (order.proofUploadedAt || Date.now()) : null,
+                    proofExpired: null
+                });
+            });
         };
 
         window.deleteAllProofImages = function(orderId) {
-            openAdminConfirm(
-                'Hapus Semua Foto Bukti?',
-                'Semua foto bukti pesanan ini akan dihapus dari web pembeli. Data pesanan tidak terhapus.',
-                async () => {
-                    await update(ref(db, `orders/${orderId}`), {
-                        proofImages: null,
-                        proofImage: null,
-                        proofUploadedAt: null,
-                        proofExpired: null
-                    });
-                }
-            );
+            openAdminConfirm('Hapus Semua Foto Bukti?', 'Semua foto bukti pesanan ini akan dihapus dari web pembeli.', async () => {
+                await update(ref(db, `orders/${orderId}`), { proofImages: null, proofImage: null, proofUploadedAt: null, proofExpired: null });
+            });
         };
 
         let adminProofPreviewState = { images: [], index: 0, queueNumber: '', customerName: '' };
@@ -547,24 +659,15 @@
             dl.download = `Bukti-Pesanan-${queueNumber || 'YasifStore'}-${safeIdx + 1}.jpg`;
             const nav = document.getElementById('adminProofNav');
             const counter = document.getElementById('adminProofCounter');
-            if (images.length > 1) {
-                nav.classList.remove('hidden');
-                counter.innerText = `${safeIdx + 1} / ${images.length}`;
-            } else {
-                nav.classList.add('hidden');
-            }
+            if (images.length > 1) { nav.classList.remove('hidden'); counter.innerText = `${safeIdx + 1} / ${images.length}`; }
+            else nav.classList.add('hidden');
         }
 
         window.openAdminProofModal = function(orderId, idx = 0) {
             const order = allOrders.find(o => o.id === orderId);
             const images = getOrderProofImages(order);
             if (!order || images.length === 0) return;
-            adminProofPreviewState = {
-                images,
-                index: idx,
-                queueNumber: order.queueNumber || '',
-                customerName: order.customerName || ''
-            };
+            adminProofPreviewState = { images, index: idx, queueNumber: order.queueNumber || '', customerName: order.customerName || '' };
             renderAdminProofModalView();
             document.getElementById('adminProofModal').classList.remove('hidden');
         };
@@ -583,9 +686,7 @@
             }
             if (order && order.id) {
                 const match = String(order.id).match(/ORD-(\d{4})(\d{2})(\d{2})-/);
-                if (match) {
-                    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-                }
+                if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
             }
             return null;
         }
@@ -594,29 +695,22 @@
             const uploadedAt = Number(order.proofUploadedAt ? order.proofUploadedAt : (order.createdAt ? order.createdAt : 0));
             if (!uploadedAt) return 'Berlaku 2 hari';
             const remainingMs = TWO_DAYS_MS - (Date.now() - uploadedAt);
-            if (remainingMs <= 0) return 'Segera terhapus otomatis';
+            if (remainingMs <= 0) return 'Segera terhapus';
             const hours = Math.ceil(remainingMs / (60 * 60 * 1000));
             if (hours >= 24) {
-                const days = Math.floor(hours / 24);
-                const remH = hours % 24;
-                return remH > 0 ? `Auto hapus dalam ${days}h ${remH}j` : `Auto hapus dalam ${days} hari`;
+                const days = Math.floor(hours / 24), remH = hours % 24;
+                return remH > 0 ? `Auto hapus ${days}h ${remH}j` : `Auto hapus ${days} hari`;
             }
-            return `Auto hapus dalam ${hours} jam`;
+            return `Auto hapus ${hours} jam`;
         }
 
+        // --- RINGKASAN PENDAPATAN CERAH ---
         function renderCompletedSummary(completedOrders) {
             const now = new Date();
-            const todayY = now.getFullYear();
-            const todayM = now.getMonth();
-            const todayD = now.getDate();
-
-            let dailyMenus = 0;
-            let monthlyMenus = 0;
-            let totalMenus = 0;
-            let dailyOrdersCount = 0;
-            let monthlyOrdersCount = 0;
-            let voucherAToday = 0;
-            let voucherBToday = 0;
+            const todayY = now.getFullYear(), todayM = now.getMonth(), todayD = now.getDate();
+            let dailyMenus = 0, monthlyMenus = 0, totalMenus = 0;
+            let dailyOrdersCount = 0, monthlyOrdersCount = 0;
+            let voucherAToday = 0, voucherBToday = 0;
 
             completedOrders.forEach(order => {
                 const items = Array.isArray(order.items) ? order.items : [];
@@ -625,74 +719,53 @@
 
                 const d = getOrderDateObj(order);
                 if (!d) return;
-
                 const isThisMonth = d.getFullYear() === todayY && d.getMonth() === todayM;
                 const isToday = isThisMonth && d.getDate() === todayD;
-
-                if (isThisMonth) {
-                    monthlyMenus += qtySum;
-                    monthlyOrdersCount += 1;
-                }
-
+                if (isThisMonth) { monthlyMenus += qtySum; monthlyOrdersCount += 1; }
                 if (isToday) {
-                    dailyMenus += qtySum;
-                    dailyOrdersCount += 1;
+                    dailyMenus += qtySum; dailyOrdersCount += 1;
                     try {
-                        const groups = buildVoucherGroupsForDisplay(order);
-                        groups.forEach(g => {
-                            if (g.type === 'B') voucherBToday += 1;
-                            else voucherAToday += 1;
-                        });
+                        buildVoucherGroupsForDisplay(order).forEach(g => { if (g.type === 'B') voucherBToday += 1; else voucherAToday += 1; });
                     } catch (e) {}
                 }
             });
 
-            const dailyProfit = dailyMenus * PROFIT_PER_MENU;
-            const monthlyProfit = monthlyMenus * PROFIT_PER_MENU;
-            const totalProfit = totalMenus * PROFIT_PER_MENU;
             const monthName = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
             const todayLabel = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
             completedSummaryEl.innerHTML = `
-                <div class="bg-[#1F2A24] text-white rounded-[1.25rem] sm:rounded-[1.5rem] p-4 sm:p-5 shadow-sm">
+                <div class="bg-amber-50/70 border border-amber-200 rounded-[1.25rem] p-4 sm:p-5">
                     <div class="flex items-center justify-between gap-2 mb-3">
                         <div>
-                            <p class="text-[10px] uppercase tracking-widest text-emerald-300 font-bold">💰 Penghasilan Bersih (Rp 3.500 / menu)</p>
-                            <p class="text-[11px] text-white/70 mt-0.5">Dihitung khusus dari pesanan berstatus Selesai</p>
+                            <p class="text-[10px] uppercase tracking-[0.18em] text-amber-800 font-bold">Penghasilan Bersih (Rp 3.500 / menu)</p>
+                            <p class="text-[11px] text-subtle mt-0.5">Dihitung khusus dari pesanan Selesai</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold text-emerald-200 whitespace-nowrap">${escapeHtml(todayLabel)}</span>
+                        <span class="px-2.5 py-1 rounded-full bg-white border border-amber-200 text-[10px] font-bold text-amber-900 whitespace-nowrap">${escapeHtml(todayLabel)}</span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                            <p class="text-[10px] uppercase tracking-wider text-emerald-200 font-bold">Hari Ini</p>
-                            <p class="text-xl font-extrabold text-white mt-0.5">${formatPrice(dailyProfit)}</p>
-                            <p class="text-[11px] text-white/70 mt-0.5">${dailyMenus} menu • ${dailyOrdersCount} order</p>
+                        <div class="bg-white border border-emerald-200 rounded-xl p-3">
+                            <p class="text-[10px] uppercase tracking-wider text-emerald-700 font-bold">Hari Ini</p>
+                            <p class="font-heading text-xl font-bold text-foreground mt-0.5">${formatPrice(dailyMenus * PROFIT_PER_MENU)}</p>
+                            <p class="text-[11px] text-subtle mt-0.5">${dailyMenus} menu • ${dailyOrdersCount} order</p>
                         </div>
-                        <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                            <p class="text-[10px] uppercase tracking-wider text-white/75 font-bold">Bulan Ini (${escapeHtml(monthName)})</p>
-                            <p class="text-xl font-extrabold text-white mt-0.5">${formatPrice(monthlyProfit)}</p>
-                            <p class="text-[11px] text-white/70 mt-0.5">${monthlyMenus} menu • ${monthlyOrdersCount} order</p>
+                        <div class="bg-white border border-sky-200 rounded-xl p-3">
+                            <p class="text-[10px] uppercase tracking-wider text-sky-700 font-bold">Bulan Ini (${escapeHtml(monthName)})</p>
+                            <p class="font-heading text-xl font-bold text-foreground mt-0.5">${formatPrice(monthlyMenus * PROFIT_PER_MENU)}</p>
+                            <p class="text-[11px] text-subtle mt-0.5">${monthlyMenus} menu • ${monthlyOrdersCount} order</p>
                         </div>
-                        <div class="bg-white/10 border border-white/10 rounded-xl p-3">
-                            <p class="text-[10px] uppercase tracking-wider text-amber-200 font-bold">Selama Berjualan</p>
-                            <p class="text-xl font-extrabold text-white mt-0.5">${formatPrice(totalProfit)}</p>
-                            <p class="text-[11px] text-white/70 mt-0.5">${totalMenus} menu • ${completedOrders.length} order</p>
+                        <div class="bg-white border border-amber-200 rounded-xl p-3">
+                            <p class="text-[10px] uppercase tracking-wider text-amber-700 font-bold">Total Selama Ini</p>
+                            <p class="font-heading text-xl font-bold text-foreground mt-0.5">${formatPrice(totalMenus * PROFIT_PER_MENU)}</p>
+                            <p class="text-[11px] text-subtle mt-0.5">${totalMenus} menu • ${completedOrders.length} order</p>
                         </div>
                     </div>
 
-                    <div class="mt-3 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <p class="text-[10px] uppercase tracking-wider text-white/75 font-bold">🎫 Pemakaian Voucher Hari Ini (Selesai)</p>
-                            <p class="text-[10px] text-white/55">Data sementara khusus hari ini, otomatis reset besok</p>
-                        </div>
+                    <div class="mt-3 pt-3 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-amber-950">Pemakaian Voucher Hari Ini:</span>
                         <div class="flex items-center gap-2">
-                            <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-xs font-extrabold text-emerald-200">
-                                Voucher A: ${voucherAToday}
-                            </span>
-                            <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-xs font-extrabold text-amber-200">
-                                Voucher B: ${voucherBToday}
-                            </span>
+                            <span class="px-3 py-1 rounded-full bg-amber-300 text-amber-950 text-xs font-extrabold">Voucher A: ${voucherAToday}</span>
+                            <span class="px-3 py-1 rounded-full bg-[#8B1E1E] text-white text-xs font-extrabold">Voucher B: ${voucherBToday}</span>
                         </div>
                     </div>
                 </div>
@@ -701,13 +774,8 @@
 
         function solveGroupsForMode(units, onlyVoucherB) {
             const evaluatePartition = (groups) => {
-                let extraCost = 0;
-                let nombok = 0;
-                let countA = 0;
-                let singleItemA = 0;
-                let underMinCount = 0;
+                let extraCost = 0, nombok = 0, countA = 0, singleItemA = 0, underMinCount = 0;
                 const typedGroups = [];
-
                 for (const g of groups) {
                     const sum = g.reduce((s, u) => s + u._orig, 0);
                     if (onlyVoucherB) {
@@ -729,14 +797,10 @@
                         }
                     }
                 }
-
                 if (!onlyVoucherB) {
                     const allowedSingleA = units.length >= 3 ? 1 : 0;
-                    if (singleItemA > allowedSingleA) {
-                        extraCost += (singleItemA - allowedSingleA) * 2000;
-                    }
+                    if (singleItemA > allowedSingleA) extraCost += (singleItemA - allowedSingleA) * 2000;
                 }
-
                 return { underMinCount, extraCost, nombok, countA, groupCount: groups.length, typedGroups };
             };
 
@@ -750,62 +814,38 @@
             };
 
             let bestResult = null;
-
             if (units.length <= 10) {
-                const groups = [];
-                let steps = 0;
-                const MAX_STEPS = 4500;
-
+                const groups = []; let steps = 0;
                 const dfs = (idx) => {
-                    if (steps++ > MAX_STEPS) return;
+                    if (steps++ > 4500) return;
                     if (idx === units.length) {
                         const res = evaluatePartition(groups);
                         if (res && isBetter(res, bestResult)) bestResult = res;
                         return;
                     }
                     const item = units[idx];
-                    for (let i = 0; i < groups.length; i++) {
-                        groups[i].push(item);
-                        dfs(idx + 1);
-                        groups[i].pop();
-                    }
-                    groups.push([item]);
-                    dfs(idx + 1);
-                    groups.pop();
+                    for (let i = 0; i < groups.length; i++) { groups[i].push(item); dfs(idx + 1); groups[i].pop(); }
+                    groups.push([item]); dfs(idx + 1); groups.pop();
                 };
                 dfs(0);
             } else {
-                const remaining = [...units];
-                const groups = [];
+                const remaining = [...units], groups = [];
                 while (remaining.length > 0) {
-                    let g = [remaining.shift()];
-                    let sum = g[0]._orig;
+                    let g = [remaining.shift()], sum = g[0]._orig;
                     for (let i = 0; i < remaining.length; ) {
                         const limit = onlyVoucherB ? 60000 : (sum < 50000 ? 60000 : 70000);
-                        if (sum + remaining[i]._orig <= limit) {
-                            sum += remaining[i]._orig;
-                            g.push(remaining.splice(i, 1)[0]);
-                        } else {
-                            i++;
-                        }
+                        if (sum + remaining[i]._orig <= limit) { sum += remaining[i]._orig; g.push(remaining.splice(i, 1)[0]); }
+                        else i++;
                     }
                     groups.push(g);
                 }
                 bestResult = evaluatePartition(groups);
             }
-
-            if (!bestResult) {
-                bestResult = evaluatePartition([units]);
-            }
-
-            return bestResult;
+            return bestResult || evaluatePartition([units]);
         }
 
         function buildVoucherGroupsForDisplay(order) {
-            if (Array.isArray(order.voucherGroups) && order.voucherGroups.length > 0) {
-                return order.voucherGroups;
-            }
-
+            if (Array.isArray(order.voucherGroups) && order.voucherGroups.length > 0) return order.voucherGroups;
             const items = Array.isArray(order.items) ? order.items : [];
             if (items.length === 0) return [];
 
@@ -814,11 +854,8 @@
                 const qty = Number(item.quantity ? item.quantity : 1);
                 const promo = Number(item.promoPrice ? item.promoPrice : 0);
                 const orig = Number(item.originalPrice ? item.originalPrice : Math.max(0, (promo - 4000) * 2));
-                for (let i = 0; i < qty; i++) {
-                    units.push({ ...item, quantity: 1, _orig: orig });
-                }
+                for (let i = 0; i < qty; i++) units.push({ ...item, quantity: 1, _orig: orig });
             });
-
             units.sort((a, b) => b._orig - a._orig);
 
             const orderExtra = Number(order.extraCost ? order.extraCost : 0);
@@ -826,25 +863,16 @@
             const resA = solveGroupsForMode(units, false);
 
             let bestResult = resA;
-            if (order.minPurchase32k === true) {
-                bestResult = resB;
-            } else if (order.minPurchase32k === false) {
-                bestResult = resA;
-            } else if (orderExtra > 0 && resB.extraCost === orderExtra && resA.extraCost !== orderExtra) {
-                bestResult = resB;
-            } else if (currentStatus.minPurchase32k === true && resB.underMinCount === 0 && resB.extraCost === orderExtra) {
-                bestResult = resB;
-            }
+            if (order.minPurchase32k === true) bestResult = resB;
+            else if (order.minPurchase32k === false) bestResult = resA;
+            else if (orderExtra > 0 && resB.extraCost === orderExtra && resA.extraCost !== orderExtra) bestResult = resB;
+            else if (currentStatus.minPurchase32k === true && resB.underMinCount === 0 && resB.extraCost === orderExtra) bestResult = resB;
 
-            bestResult.typedGroups.sort((a, b) => {
-                if (a.type !== b.type) return a.type === 'B' ? -1 : 1;
-                return b.sum - a.sum;
-            });
+            bestResult.typedGroups.sort((a, b) => (a.type !== b.type ? (a.type === 'B' ? -1 : 1) : b.sum - a.sum));
 
             const totalB = bestResult.typedGroups.filter(g => g.type === 'B').length;
             const totalA = bestResult.typedGroups.filter(g => g.type === 'A').length;
-            let idxB = 0;
-            let idxA = 0;
+            let idxB = 0, idxA = 0;
 
             return bestResult.typedGroups.map(group => {
                 const merged = [];
@@ -857,31 +885,23 @@
                         Boolean(m.juwara) === Boolean(u.juwara) &&
                         (m.note ? m.note : '') === (u.note ? u.note : '')
                     );
-                    if (existing) {
-                        existing.quantity += 1;
-                    } else {
-                        merged.push({ ...u, quantity: 1 });
-                    }
+                    if (existing) existing.quantity += 1;
+                    else merged.push({ ...u, quantity: 1 });
                 });
 
                 let label = '';
                 if (group.type === 'B') {
                     idxB++;
-                    label = totalB > 1 ? `Voucher B #${idxB} (Min Beli 50k)` : `Voucher B (Min Beli 50k)`;
+                    label = totalB > 1 ? `Voucher B #${idxB} (Min 50k)` : `Voucher B (Min 50k)`;
                 } else {
                     idxA++;
                     label = totalA > 1 ? `Voucher A #${idxA} (Tanpa Min)` : `Voucher A (Tanpa Min)`;
                 }
-
-                return {
-                    type: group.type,
-                    label,
-                    normalSum: group.sum,
-                    items: merged
-                };
+                return { type: group.type, label, normalSum: group.sum, items: merged };
             });
         }
 
+        // --- FIREBASE LISTENERS ---
         onValue(ref(db, 'store_status'), (snapshot) => {
             window.__adminConnected = true;
             const data = snapshot.val();
@@ -890,64 +910,80 @@
                     isOpen: data.isOpen !== false,
                     reason: data.reason ? data.reason : "",
                     time: data.time ? data.time : "",
-                    minPurchase32k: data.minPurchase32k === true
+                    minPurchase32k: data.minPurchase32k === true,
+                    wifiPassword: data.wifiPassword ? String(data.wifiPassword) : "",
+                    wifiUpdatedAt: data.wifiUpdatedAt ? String(data.wifiUpdatedAt) : ""
                 }
-                : { isOpen: !!data, reason: "Admin sedang sibuk.", time: "", minPurchase32k: false };
-            
+                : { isOpen: !!data, reason: "Admin sedang sibuk.", time: "", minPurchase32k: false, wifiPassword: "", wifiUpdatedAt: "" };
+
             storeStatusToggle.disabled = false;
             storeStatusToggle.checked = currentStatus.isOpen;
             min32kToggle.checked = currentStatus.minPurchase32k === true;
+            reasonInput.disabled = false;
+
+            if (document.activeElement !== wifiPasswordInput) {
+                wifiPasswordInput.value = currentStatus.wifiPassword;
+            }
+            wifiSavedLabel.innerText = currentStatus.wifiPassword
+                ? `Aktif: ${currentStatus.wifiPassword}${currentStatus.wifiUpdatedAt ? ' (' + currentStatus.wifiUpdatedAt + ')' : ''}`
+                : 'Belum diisi (tampil info struk di web)';
 
             if (currentStatus.isOpen) {
-                storeSwitchCard.className = 'mb-4 p-3.5 border border-emerald-300 rounded-2xl bg-emerald-50/70 transition-colors';
-                text.className = 'block text-sm font-extrabold text-emerald-900';
-                text.innerText = '🟢 Toko: BUKA';
-                statusSubText.className = 'block text-[11px] font-semibold text-emerald-700 mt-0.5';
+                storeSwitchCard.className = 'p-3.5 border border-emerald-200 rounded-2xl bg-emerald-50/70 transition-colors';
+                text.innerText = 'Toko: BUKA';
                 statusSubText.innerText = 'Pesanan baru aktif diterima';
-                reasonInput.disabled = false;
+                topStoreDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                topStoreLabel.innerText = 'Toko Buka';
             } else {
-                storeSwitchCard.className = 'mb-4 p-3.5 border border-rose-300 rounded-2xl bg-rose-50/80 transition-colors';
-                text.className = 'block text-sm font-extrabold text-rose-900';
-                text.innerText = '🔴 Toko: TUTUP';
-                statusSubText.className = 'block text-[11px] font-semibold text-rose-700 mt-0.5';
+                storeSwitchCard.className = 'p-3.5 border border-rose-200 rounded-2xl bg-rose-50/70 transition-colors';
+                text.innerText = 'Toko: TUTUP';
                 statusSubText.innerText = currentStatus.time ? `Ditutup pukul ${currentStatus.time}` : 'Geser ke kanan untuk buka';
-                if (currentStatus.reason && !reasonInput.value) {
-                    reasonInput.value = currentStatus.reason;
-                }
-                reasonInput.disabled = false;
+                topStoreDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600';
+                topStoreLabel.innerText = 'Toko Tutup';
+                if (currentStatus.reason && !reasonInput.value) reasonInput.value = currentStatus.reason;
             }
         }, (err) => {
             window.__adminConnected = true;
-            text.innerText = '⚠️ Error Firebase: ' + err.message;
+            text.innerText = 'Error Firebase: ' + err.message;
         });
 
+        saveWifiBtn.onclick = async () => {
+            const pass = wifiPasswordInput.value.trim();
+            const nowStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+            saveWifiBtn.disabled = true;
+            saveWifiBtn.innerText = '...';
+            try {
+                await update(ref(db, 'store_status'), {
+                    wifiPassword: pass,
+                    wifiUpdatedAt: pass ? nowStr : ''
+                });
+                saveWifiBtn.innerText = 'Tersimpan ✓';
+                setTimeout(() => { saveWifiBtn.innerText = 'Simpan'; saveWifiBtn.disabled = false; }, 1200);
+            } catch (e) {
+                alert('Gagal menyimpan WiFi: ' + e.message);
+                saveWifiBtn.innerText = 'Simpan';
+                saveWifiBtn.disabled = false;
+            }
+        };
+
         min32kToggle.onchange = (e) => {
-            currentStatus.minPurchase32k = e.target.checked;
-            set(ref(db, 'store_status'), currentStatus);
+            update(ref(db, 'store_status'), { minPurchase32k: e.target.checked });
         };
 
         storeStatusToggle.onchange = (e) => {
             const willOpen = e.target.checked;
             if (willOpen) {
-                set(ref(db, 'store_status'), { 
-                    isOpen: true, 
-                    reason: "", 
-                    time: "",
-                    minPurchase32k: currentStatus.minPurchase32k
-                });
+                update(ref(db, 'store_status'), { isOpen: true, reason: "", time: "" });
             } else {
-                const now = new Date();
-                const timeString = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
-                set(ref(db, 'store_status'), { 
-                    isOpen: false, 
-                    reason: reasonInput.value.trim() ? reasonInput.value.trim() : "Admin sedang ada kesibukan lain.", 
-                    time: timeString,
-                    minPurchase32k: currentStatus.minPurchase32k
+                const timeString = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+                update(ref(db, 'store_status'), {
+                    isOpen: false,
+                    reason: reasonInput.value.trim() ? reasonInput.value.trim() : "Admin sedang ada kesibukan lain.",
+                    time: timeString
                 });
             }
         };
 
-        // Update alasan tutup secara real-time jika diedit saat toko sedang tutup
         reasonInput.onchange = () => {
             if (!currentStatus.isOpen) {
                 update(ref(db, 'store_status'), {
@@ -969,23 +1005,18 @@
             } else {
                 const brandNewOrders = allOrders.filter(o => !knownOrderIds.has(o.id) && o.status !== 'completed' && o.status !== 'processing');
                 allOrders.forEach(o => knownOrderIds.add(o.id));
-                if (brandNewOrders.length > 0) {
-                    triggerNewOrderAlert(brandNewOrders[0], brandNewOrders.length);
-                }
+                if (brandNewOrders.length > 0) triggerNewOrderAlert(brandNewOrders[0], brandNewOrders.length);
             }
-
             renderOrders();
         }, (err) => {
             window.__adminConnected = true;
-            ordersListEl.innerHTML = `<div class="text-center py-10 text-rose-600 text-xs font-semibold">Gagal memuat pesanan: ${escapeHtml(err.message)}</div>`;
+            ordersListEl.innerHTML = `<div class="text-center py-10 text-[#B43A34] text-xs font-semibold">Gagal memuat pesanan: ${escapeHtml(err.message)}</div>`;
         });
 
         setInterval(() => {
             const beforeLen = allOrders.length;
             allOrders = cleanupExpiredOrders(allOrders);
-            if (allOrders.length !== beforeLen) {
-                renderOrders();
-            }
+            if (allOrders.length !== beforeLen) renderOrders();
         }, 60000);
 
         document.querySelectorAll('.tab-btn').forEach(tabBtn => {
@@ -993,9 +1024,9 @@
                 activeTab = tabBtn.dataset.tab;
                 document.querySelectorAll('.tab-btn').forEach(b => {
                     if (b.dataset.tab === activeTab) {
-                        b.className = 'tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all bg-[#1F2A24] text-white whitespace-nowrap';
+                        b.className = 'tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all bg-[#8B1E1E] text-white whitespace-nowrap';
                     } else {
-                        b.className = 'tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-gray-600 whitespace-nowrap';
+                        b.className = 'tab-btn py-2 px-1.5 rounded-full text-[10px] sm:text-xs font-bold transition-all text-subtle whitespace-nowrap';
                     }
                 });
                 renderOrders();
@@ -1005,74 +1036,37 @@
         clearDoneBtn.onclick = () => {
             const doneOrders = allOrders.filter(o => o.status === 'completed');
             if (doneOrders.length === 0) return;
-            openAdminConfirm(
-                'Hapus Semua Selesai?',
-                `Yakin ingin menghapus semua ${doneOrders.length} pesanan yang sudah selesai?`,
-                async () => {
-                    for (const o of doneOrders) {
-                        await remove(ref(db, `orders/${o.id}`));
-                    }
-                }
-            );
+            openAdminConfirm('Hapus Semua Selesai?', `Yakin ingin menghapus semua ${doneOrders.length} pesanan yang sudah selesai?`, async () => {
+                for (const o of doneOrders) await remove(ref(db, `orders/${o.id}`));
+            });
         };
 
-        window.confirmToCustomer = function(orderId, mode = 'remind') {
+        // --- 1 TOMBOL KONFIRMASI WA BERISI LINK ORDERAN ---
+        function getOrderShareUrl(orderId) {
+            return `${PUBLIC_SITE_URL}/?order=${encodeURIComponent(orderId)}`;
+        }
+
+        window.sendOrderLinkWA = function(orderId) {
             const order = allOrders.find(o => o.id === orderId);
             if (!order) return;
 
-            const waktuPesan = order.orderType === 'scheduled' ? 'JAM ' + order.scheduledTime : 'Sekarang';
+            const orderLink = getOrderShareUrl(order.id);
+            const hasProof = getOrderProofImages(order).length > 0;
 
-            let lines = [];
-            lines.push(`Halo Kak *${order.customerName}*, pesanan Kopi Kenangan kamu sudah masuk ke Yasif Store`);
-            lines.push(``);
-            lines.push(`No. Antrian: *#${order.queueNumber}*`);
-            lines.push(`Lokasi Store: *${order.storeName}*`);
-            lines.push(`Pick Up Atas Nama: *${order.customerName}*`);
-            lines.push(`Waktu Pesan: *${waktuPesan}*`);
-            lines.push(`--------------------------------`);
+            const statusSentence = hasProof
+                ? `sudah selesai diproses dan bukti pesanan sudah siap. ☕`
+                : `sudah masuk dan sedang diproses. ☕`;
 
-            const items = Array.isArray(order.items) ? order.items : [];
-            items.forEach(item => {
-                const qty = Number(item.quantity ? item.quantity : 1);
-                lines.push(`• *${item.name}* (${qty}x)`);
+            const msg = [
+                `Halo Kak *${order.customerName}*, pesanan Kopi Kenangan kamu (*#${order.queueNumber}*) ${statusSentence}`,
+                ``,
+                `Untuk melihat detail pesanan dan mengunduh bukti pick up, silakan buka menu *Riwayat* (masukkan nomor *#${order.queueNumber}*) atau klik link berikut:`,
+                orderLink,
+                ``,
+                `Terima kasih sudah order di *Yasif Store*!`
+            ].join('\n');
 
-                let details = [];
-                if (item.size) {
-                    details.push(`Size: ${item.size}`);
-                }
-                if (item.sugar) {
-                    let sg = item.sugar.replace(/ sugar/i, '').trim();
-                    details.push(`Sugar: ${sg}`);
-                }
-                if (details.length > 0) lines.push(`   ${details.join(' • ')}`);
-
-                let upArr = [];
-                if (item.oatside) upArr.push('UP Oatside +1,5K');
-                if (item.juwara) upArr.push('UP Juwara +2K');
-                if (upArr.length > 0) lines.push(`   ${upArr.join(' - ')}`);
-
-                if (item.note) lines.push(`   Note: ${item.note}`);
-                const itemPrice = item.promoPrice ? item.promoPrice : 0;
-                lines.push(`   Harga: ${formatPrice(itemPrice * qty)}`);
-            });
-
-            const extraCostVal = Number(order.extraCost ? order.extraCost : 0);
-            if (extraCostVal > 0) {
-                lines.push(`• *Biaya Lebihan (Tidak Sesuai Voucher)*`);
-                lines.push(`   Harga: ${formatPrice(extraCostVal)}`);
-            }
-
-            lines.push(`--------------------------------`);
-            lines.push(`Total Pembayaran: *${formatPrice(order.totalPrice)}*`);
-            lines.push(``);
-            if (mode === 'processing') {
-                lines.push(`*Pesanan sedang dalam proses, tunggu sampai Yasif Store mengirim bukti pesanan, terima kasih.*`);
-            } else {
-                lines.push(`*Silakan kirim bukti pembayaran sesuai nominal di atas, Terima kasih!*`);
-            }
-
-            const url = `https://wa.me/${order.customerWa}?text=${encodeURIComponent(lines.join('\n'))}`;
-            window.open(url, '_blank');
+            window.open(`https://wa.me/${order.customerWa}?text=${encodeURIComponent(msg)}`, '_blank');
         };
 
         window.toggleOrderStatus = async function(orderId, newStatus) {
@@ -1080,14 +1074,82 @@
         };
 
         window.deleteOrder = function(orderId) {
-            openAdminConfirm(
-                'Hapus Pesanan?',
-                'Pesanan ini akan dihapus permanen dari daftar admin.',
-                async () => {
-                    await remove(ref(db, `orders/${orderId}`));
-                }
-            );
+            openAdminConfirm('Hapus Pesanan?', 'Pesanan ini akan dihapus permanen dari daftar admin.', async () => {
+                await remove(ref(db, `orders/${orderId}`));
+            });
         };
+
+        // --- RENDER ITEM MENU (WARNA BERKELOMPOK + URUTAN: ICE/HOT -> SIZE -> SUGAR -> ICE LEVEL -> UPGRADE) ---
+        function renderOrderItemRow(item) {
+            const qty = Number(item.quantity ? item.quantity : 1);
+            const itemPrice = item.promoPrice ? item.promoPrice : 0;
+            const d = parseItemDetails(item);
+
+            const badges = [];
+
+            // 1. Ice / Hot (Ice = Biru, Hot = Merah Gelap)
+            if (d.temp) {
+                const isHot = /^hot$/i.test(d.temp);
+                badges.push(`<span class="spec-badge ${isHot ? 'bg-[#991B1B] text-white' : 'bg-sky-600 text-white'}">${escapeHtml(d.temp)}</span>`);
+            }
+
+            // 2. Size (Regular = Slate, Large = Oranye)
+            if (d.size) {
+                const isLarge = /large/i.test(d.size);
+                badges.push(`<span class="spec-badge ${isLarge ? 'bg-orange-500 text-white' : 'bg-slate-600 text-white'}">${escapeHtml(d.size)}</span>`);
+            }
+
+            // 3. Sugar (Hijau)
+            if (d.sugar) {
+                badges.push(`<span class="spec-badge bg-emerald-600 text-white">${escapeHtml(d.sugar)}</span>`);
+            }
+
+            // 4. Ice Level — setelah Sugar (Biru Muda / Cyan)
+            if (d.iceLevel) {
+                badges.push(`<span class="spec-badge bg-cyan-600 text-white">${escapeHtml(d.iceLevel)}</span>`);
+            }
+
+            // 5. Upgrade (Oatside = Ungu, Juwara = Coklat Amber)
+            if (d.oatside) {
+                badges.push(`<span class="spec-badge bg-violet-600 text-white">UP Oatside</span>`);
+            }
+            if (d.juwara) {
+                badges.push(`<span class="spec-badge bg-amber-700 text-white">UP Juwara</span>`);
+            }
+
+            // Extra specs lain bila ada
+            d.extraSpecs.forEach(sp => {
+                badges.push(`<span class="spec-badge bg-stone-600 text-white">${escapeHtml(sp)}</span>`);
+            });
+
+            return `
+                <div class="py-2.5 border-b border-border/80 last:border-b-0 last:pb-0 first:pt-0">
+                    <div class="flex justify-between items-start gap-2.5">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-heading text-[15px] sm:text-base font-bold text-foreground leading-snug">
+                                ${escapeHtml(item.name)} <span class="text-[#B43A34] whitespace-nowrap">(${qty}×)</span>
+                            </p>
+                            ${badges.length > 0 ? `<div class="flex flex-wrap gap-1.5 mt-2">${badges.join('')}</div>` : ''}
+                        </div>
+                        <span class="text-xs sm:text-sm font-bold text-foreground shrink-0 whitespace-nowrap pt-0.5">${formatPrice(itemPrice * qty)}</span>
+                    </div>
+
+                    ${d.addons.length > 0 ? `
+                        <div class="mt-2 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold text-rose-900">
+                            <span class="uppercase text-[10px] tracking-wider text-rose-700 mr-1">Add-on:</span>${escapeHtml(d.addons.join(', '))}
+                        </div>` : ''}
+
+                    ${d.customerNote ? `
+                        <div class="mt-2 flex items-center justify-between gap-2 px-3 py-2 rounded-r-xl rounded-l-md bg-amber-100 border border-amber-300 border-l-4 border-l-amber-500">
+                            <div class="min-w-0">
+                                <span class="block text-[9px] uppercase tracking-wider font-extrabold text-amber-800">Catatan Customer</span>
+                                <p class="text-xs sm:text-[13px] font-bold text-amber-950 leading-snug break-words">${escapeHtml(d.customerNote)}</p>
+                            </div>
+                            ${copyBtnHtml(d.customerNote, 'Salin catatan customer')}
+                        </div>` : ''}
+                </div>
+            `;
+        }
 
         function renderOrders() {
             const waitingOrders = allOrders.filter(o => o.status !== 'completed' && o.status !== 'processing');
@@ -1099,11 +1161,7 @@
             document.getElementById('countCompleted').innerText = completedOrders.length;
             document.getElementById('countAll').innerText = allOrders.length;
 
-            if (completedOrders.length > 0) {
-                clearDoneBtn.classList.remove('hidden');
-            } else {
-                clearDoneBtn.classList.add('hidden');
-            }
+            clearDoneBtn.classList.toggle('hidden', completedOrders.length === 0);
 
             if (activeTab === 'completed') {
                 completedSummaryEl.classList.remove('hidden');
@@ -1119,7 +1177,7 @@
                     : (activeTab === 'completed' ? completedOrders : allOrders));
 
             if (visible.length === 0) {
-                ordersListEl.innerHTML = `<div class="text-center py-12 text-gray-400 text-sm">Belum ada pesanan di kategori ini.</div>`;
+                ordersListEl.innerHTML = `<div class="text-center py-12 text-subtle text-xs border border-dashed border-border rounded-2xl bg-stone-50/60">Belum ada pesanan di kategori ini.</div>`;
                 return;
             }
 
@@ -1127,98 +1185,88 @@
                 const isDone = order.status === 'completed';
                 const isProcessing = order.status === 'processing';
                 const isWaiting = !isDone && !isProcessing;
+
                 const badgeClass = isDone
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                    : (isProcessing ? 'bg-sky-100 text-sky-800 border-sky-200' : 'bg-amber-100 text-amber-900 border-amber-200');
-                const cardClass = isDone
-                    ? 'border-gray-200 bg-gray-50/60'
-                    : (isProcessing ? 'border-sky-300 bg-sky-50/30' : 'border-amber-300 bg-[#FFFDF8]');
-                const statusLabel = isDone ? 'Selesai' : (isProcessing ? 'Proses' : 'Menunggu Bayar');
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : (isProcessing ? 'bg-sky-100 text-sky-800 border-sky-300' : 'bg-amber-100 text-amber-900 border-amber-300');
+                const cardBorder = isDone
+                    ? 'border-border bg-stone-50/50'
+                    : (isProcessing ? 'border-sky-300 bg-white' : 'border-amber-300 bg-white');
+                const statusLabel = isDone ? 'Selesai' : (isProcessing ? 'Diproses' : 'Menunggu Bayar');
+
                 const items = Array.isArray(order.items) ? order.items : [];
                 const totalItemCount = items.reduce((acc, i) => acc + Number(i.quantity ? i.quantity : 1), 0);
                 const waktuPesan = order.orderType === 'scheduled' ? 'JADWAL ' + order.scheduledTime : 'Sekarang';
                 const waDisplay = order.customerWaRaw ? order.customerWaRaw : order.customerWa;
                 const extraCostVal = Number(order.extraCost ? order.extraCost : 0);
+                const shareUrl = getOrderShareUrl(order.id);
+
                 let voucherGroups = [];
-                try {
-                    voucherGroups = buildVoucherGroupsForDisplay(order);
-                } catch (err) {
-                    console.error('Voucher grouping error for order', order.id, err);
+                try { voucherGroups = buildVoucherGroupsForDisplay(order); }
+                catch {
                     const fallbackSum = items.reduce((s, it) => s + (Number(it.originalPrice || 0) * Number(it.quantity || 1)), 0);
                     voucherGroups = [{ type: 'A', label: 'Daftar Menu', normalSum: fallbackSum, items }];
                 }
 
+                const proofImgs = getOrderProofImages(order);
+
                 return `
-                    <div class="border ${cardClass} rounded-[1.25rem] sm:rounded-[1.5rem] p-3.5 sm:p-5 shadow-sm">
-                        
-                        <div class="flex items-start justify-between gap-2 border-b border-gray-200/80 pb-2.5 mb-3">
+                    <article class="border ${cardBorder} rounded-[1.4rem] p-4 sm:p-5 shadow-sm">
+                        <!-- HEADER KARTU -->
+                        <div class="flex items-start justify-between gap-2 pb-3 mb-3 border-b border-border">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-base sm:text-lg font-extrabold text-gray-900 whitespace-nowrap">Antrian #${escapeHtml(order.queueNumber)}</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold border ${badgeClass} whitespace-nowrap">${statusLabel}</span>
+                                    <span class="font-heading text-base sm:text-lg font-extrabold text-foreground whitespace-nowrap">Antrian #${escapeHtml(order.queueNumber)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass} whitespace-nowrap">${statusLabel}</span>
                                 </div>
-                                <p class="text-[11px] text-gray-500 mt-0.5 truncate">${escapeHtml(order.dateStr ? order.dateStr : '')}${order.deviceInfo ? ' • ' + escapeHtml(order.deviceInfo) : ''}</p>
+                                <p class="text-[11px] text-subtle mt-0.5 truncate">${escapeHtml(order.dateStr || '')}${order.deviceInfo ? ' • ' + escapeHtml(order.deviceInfo) : ''}</p>
                             </div>
-                            <button onclick="deleteOrder('${order.id}')" class="text-[11px] font-bold text-gray-400 hover:text-rose-600 px-2 py-1 shrink-0">Hapus</button>
+                            <button onclick="deleteOrder('${order.id}')" class="text-[11px] font-semibold text-subtle hover:text-rose-600 px-2 py-1 shrink-0">Hapus</button>
                         </div>
 
-                        <div class="bg-white rounded-xl p-3 border border-gray-100 space-y-1.5 text-[13px] sm:text-sm mb-3">
-                            <div class="flex justify-between items-start gap-3">
-                                <span class="text-gray-500 shrink-0">Nama Pick Up</span>
-                                <strong class="text-gray-950 font-bold text-right">${escapeHtml(order.customerName)}</strong>
+                        <!-- INFO PEMBELI & STORE + TOMBOL COPY ESTETIK -->
+                        <div class="bg-background/80 rounded-xl p-3 border border-border space-y-2 text-xs sm:text-[13px] mb-3.5">
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-subtle shrink-0">Nama Pick Up</span>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <strong class="text-foreground font-bold text-right truncate">${escapeHtml(order.customerName)}</strong>
+                                    ${copyBtnHtml(order.customerName, 'Salin nama pick up')}
+                                </div>
                             </div>
-                            <div class="flex justify-between items-start gap-3">
-                                <span class="text-gray-500 shrink-0">Cabang / Store</span>
-                                <strong class="text-[#B43A34] font-bold text-right">${escapeHtml(order.storeName)}</strong>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-subtle shrink-0">Cabang / Store</span>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <strong class="text-[#991B1B] font-bold text-right truncate">${escapeHtml(order.storeName)}</strong>
+                                    ${copyBtnHtml(order.storeName, 'Salin nama store')}
+                                </div>
                             </div>
-                            <div class="flex justify-between items-start gap-3">
-                                <span class="text-gray-500 shrink-0">Waktu Pesan</span>
-                                <strong class="${order.orderType === 'scheduled' ? 'text-rose-700' : 'text-gray-950'} font-bold text-right">${escapeHtml(waktuPesan)}</strong>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-subtle shrink-0">Waktu Pesan</span>
+                                <strong class="${order.orderType === 'scheduled' ? 'text-[#B43A34]' : 'text-foreground'} font-bold text-right">${escapeHtml(waktuPesan)}</strong>
                             </div>
-                            <div class="flex justify-between items-start gap-3 pt-1 border-t border-gray-100 text-xs">
-                                <span class="text-gray-400 shrink-0">No. WA</span>
-                                <strong class="text-gray-700 font-semibold text-right">${escapeHtml(waDisplay)}</strong>
+                            <div class="flex justify-between items-center gap-2 pt-1.5 border-t border-border/70 text-[11px]">
+                                <span class="text-subtle shrink-0">No. WA</span>
+                                <strong class="text-foreground font-semibold text-right">${escapeHtml(waDisplay)}</strong>
                             </div>
                         </div>
 
-                        <div class="bg-[#F7F5F0] rounded-xl p-3 sm:p-3.5 mb-3.5 border border-gray-200/70">
-                            <p class="text-[10px] sm:text-[11px] uppercase tracking-wider font-extrabold text-gray-500 mb-2.5">Daftar Menu (${totalItemCount} Item)</p>
-                            
-                            <div class="space-y-3">
+                        <!-- DAFTAR MENU & KELOMPOK VOUCHER -->
+                        <div class="bg-[#FAF8F4] rounded-xl p-3.5 mb-3.5 border border-border">
+                            <p class="text-[10px] uppercase tracking-[0.18em] font-extrabold text-subtle mb-2.5">Daftar Menu (${totalItemCount} Item)</p>
+                            <div class="space-y-3.5">
                                 ${voucherGroups.map((group, gIdx) => {
+                                    // Voucher A = Kuning, Voucher B (50k) = Merah Gelap
                                     const pillClass = group.type === 'B'
-                                        ? 'bg-amber-200/80 text-amber-950 border-amber-300'
-                                        : 'bg-emerald-100 text-emerald-900 border-emerald-200';
+                                        ? 'bg-[#8B1E1E] text-white border-[#6E1515]'
+                                        : 'bg-amber-300 text-amber-950 border-amber-400';
                                     return `
-                                        <div class="${gIdx > 0 ? 'pt-2.5 border-t border-dashed border-gray-300' : ''}">
-                                            <div class="flex items-center justify-between gap-2 mb-2">
-                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${pillClass}">${escapeHtml(group.label)}</span>
-                                                <span class="text-[10px] font-semibold text-gray-400 whitespace-nowrap">Normal ${formatPrice(group.normalSum)}</span>
+                                        <div class="${gIdx > 0 ? 'pt-3 border-t border-dashed border-stone-300' : ''}">
+                                            <div class="flex items-center justify-between gap-2 mb-2.5">
+                                                <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold border ${pillClass}">${escapeHtml(group.label)}</span>
+                                                <span class="text-[10.5px] font-semibold text-subtle whitespace-nowrap">Normal ${formatPrice(group.normalSum)}</span>
                                             </div>
-                                            <div class="space-y-2">
-                                                ${group.items.map(item => {
-                                                    const qty = Number(item.quantity ? item.quantity : 1);
-                                                    const itemPrice = item.promoPrice ? item.promoPrice : 0;
-                                                    const varParts = [
-                                                        item.size ? 'Size: ' + item.size : '',
-                                                        item.sugar ? 'Sugar: ' + item.sugar.replace(/ sugar/i, '').trim() : '',
-                                                        item.oatside ? 'UP Oatside (+1,5K)' : '',
-                                                        item.juwara ? 'UP Juwara (+2K)' : ''
-                                                    ].filter(Boolean);
-
-                                                    return `
-                                                        <div class="flex justify-between items-start gap-2.5">
-                                                            <div class="min-w-0 flex-1">
-                                                                <p class="text-[13.5px] sm:text-[15px] font-bold text-gray-950 leading-snug">
-                                                                    ${escapeHtml(item.name)} <span class="text-[#B43A34] whitespace-nowrap">(${qty}x)</span>
-                                                                </p>
-                                                                ${varParts.length > 0 ? `<p class="text-xs font-medium text-gray-600 mt-0.5">${escapeHtml(varParts.join(' • '))}</p>` : ''}
-                                                                ${item.note ? `<p class="text-xs font-semibold italic text-rose-800 mt-0.5">Note: ${escapeHtml(item.note)}</p>` : ''}
-                                                            </div>
-                                                            <span class="text-[13px] sm:text-sm font-bold text-gray-900 shrink-0 whitespace-nowrap">${formatPrice(itemPrice * qty)}</span>
-                                                        </div>
-                                                    `;
-                                                }).join('')}
+                                            <div>
+                                                ${group.items.map(item => renderOrderItemRow(item)).join('')}
                                             </div>
                                         </div>
                                     `;
@@ -1226,88 +1274,85 @@
                             </div>
 
                             ${extraCostVal > 0 ? `
-                                <div class="flex justify-between items-center text-xs font-bold text-[#B43A34] mt-2.5 pt-2 border-t border-gray-300">
-                                    <span>Biaya Lebihan Voucher</span>
+                                <div class="flex justify-between items-center text-xs font-bold text-[#991B1B] mt-3 pt-2.5 border-t border-border">
+                                    <span>Biaya Penyesuaian Voucher</span>
                                     <span class="whitespace-nowrap">+ ${formatPrice(extraCostVal)}</span>
                                 </div>
                             ` : ''}
                         </div>
 
-                        ${(() => {
-                            const proofImgs = getOrderProofImages(order);
-                            return `
-                                <div class="bg-white rounded-xl p-3 border border-gray-200/80 mb-3.5">
-                                    <div class="flex items-center justify-between gap-2 mb-2">
-                                        <span class="text-[10px] sm:text-[11px] uppercase tracking-wider font-extrabold text-gray-600">📸 Bukti Pesanan ${proofImgs.length > 0 ? `(${proofImgs.length} Foto)` : ''}</span>
-                                        <span id="proof-status-${order.id}" class="text-[10px] font-semibold ${proofImgs.length > 0 ? 'text-emerald-700' : 'text-gray-400'}">${proofImgs.length > 0 ? escapeHtml(formatRemainingProofTime(order)) : (order.proofExpired ? 'Foto > 2 hari (auto hapus)' : 'Belum diupload')}</span>
-                                    </div>
-                                    ${proofImgs.length > 0 ? `
-                                        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-2.5">
-                                            ${proofImgs.map((src, idx) => `
-                                                <div class="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50 aspect-square group">
-                                                    <button type="button" onclick="openAdminProofModal('${order.id}', ${idx})" class="w-full h-full block">
-                                                        <img src="${src}" alt="Bukti ${idx + 1}" class="w-full h-full object-cover" loading="lazy" />
-                                                    </button>
-                                                    <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] font-bold">#${idx + 1}</span>
-                                                    <button type="button" onclick="deleteSingleProofImage('${order.id}', ${idx})" title="Hapus foto ini" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow">✕</button>
-                                                </div>
-                                            `).join('')}
+                        <!-- BUKTI PESANAN -->
+                        <div class="bg-white rounded-xl p-3 border border-border mb-4">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-[10px] uppercase tracking-[0.16em] font-bold text-subtle">Bukti Pesanan ${proofImgs.length > 0 ? `(${proofImgs.length} Foto)` : ''}</span>
+                                <span id="proof-status-${order.id}" class="text-[10px] font-semibold ${proofImgs.length > 0 ? 'text-emerald-700' : 'text-subtle'}">${proofImgs.length > 0 ? escapeHtml(formatRemainingProofTime(order)) : (order.proofExpired ? 'Foto > 2 hari (auto hapus)' : 'Belum diupload')}</span>
+                            </div>
+                            ${proofImgs.length > 0 ? `
+                                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-2.5">
+                                    ${proofImgs.map((src, idx) => `
+                                        <div class="relative rounded-lg overflow-hidden border border-border bg-stone-50 aspect-square">
+                                            <button type="button" onclick="openAdminProofModal('${order.id}', ${idx})" class="w-full h-full block">
+                                                <img src="${src}" alt="Bukti ${idx + 1}" class="w-full h-full object-cover" loading="lazy" />
+                                            </button>
+                                            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] font-bold">#${idx + 1}</span>
+                                            <button type="button" onclick="deleteSingleProofImage('${order.id}', ${idx})" title="Hapus foto ini" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">✕</button>
                                         </div>
-                                        <div class="flex flex-wrap gap-1.5">
-                                            <label class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer">
-                                                + Tambah Foto
-                                                <input type="file" accept="image/*" multiple class="hidden" onchange="handleUploadProof('${order.id}', this)" />
-                                            </label>
-                                            <button type="button" onclick="deleteAllProofImages('${order.id}')" class="px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">Hapus Semua</button>
-                                        </div>
-                                    ` : `
-                                        <label class="w-full py-2.5 px-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
-                                            <span>📤 Upload Foto Bukti </span>
-                                            <input type="file" accept="image/*" multiple class="hidden" onchange="handleUploadProof('${order.id}', this)" />
-                                        </label>
-                                    `}
+                                    `).join('')}
                                 </div>
-                            `;
-                        })()}
+                                <div class="flex flex-wrap gap-1.5">
+                                    <label class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer">
+                                        + Tambah Foto
+                                        <input type="file" accept="image/*" multiple class="hidden" onchange="handleUploadProof('${order.id}', this)" />
+                                    </label>
+                                    <button type="button" onclick="deleteAllProofImages('${order.id}')" class="px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">Hapus Semua</button>
+                                </div>
+                            ` : `
+                                <label class="w-full py-2.5 px-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+                                    <span>+ Upload Foto Bukti</span>
+                                    <input type="file" accept="image/*" multiple class="hidden" onchange="handleUploadProof('${order.id}', this)" />
+                                </label>
+                            `}
+                        </div>
 
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <!-- TOTAL & AKSI -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                             <div class="flex sm:flex-col items-baseline sm:items-start justify-between">
-                                <span class="text-[10px] sm:text-[11px] uppercase tracking-wider text-gray-500 font-bold">Total Pembayaran</span>
-                                <span class="text-lg sm:text-xl font-extrabold text-[#B43A34]">${formatPrice(order.totalPrice)}</span>
+                                <span class="text-[10px] uppercase tracking-[0.16em] text-subtle font-bold">Total Pembayaran</span>
+                                <span class="font-heading text-xl font-extrabold text-[#991B1B]">${formatPrice(order.totalPrice)}</span>
                             </div>
                             <div class="flex flex-col gap-2 w-full sm:w-auto">
                                 <div class="flex gap-2">
                                     ${isWaiting ? `
-                                        <button onclick="toggleOrderStatus('${order.id}', 'processing')" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
-                                            ⏳ Proses
+                                        <button onclick="toggleOrderStatus('${order.id}', 'processing')" class="flex-1 sm:flex-none px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-full text-xs font-bold whitespace-nowrap">
+                                            Proses
                                         </button>
-                                        <button onclick="toggleOrderStatus('${order.id}', 'completed')" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-[#1F2A24] hover:bg-black text-white rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
+                                        <button onclick="toggleOrderStatus('${order.id}', 'completed')" class="flex-1 sm:flex-none px-4 py-2.5 bg-[#8B1E1E] hover:bg-[#6E1515] text-white rounded-full text-xs font-bold whitespace-nowrap">
                                             ✓ Selesai
                                         </button>
                                     ` : (isProcessing ? `
-                                        <button onclick="toggleOrderStatus('${order.id}', 'completed')" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-[#1F2A24] hover:bg-black text-white rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
+                                        <button onclick="toggleOrderStatus('${order.id}', 'completed')" class="flex-1 sm:flex-none px-4 py-2.5 bg-[#8B1E1E] hover:bg-[#6E1515] text-white rounded-full text-xs font-bold whitespace-nowrap">
                                             ✓ Tandai Selesai
                                         </button>
-                                        <button onclick="toggleOrderStatus('${order.id}', 'waiting_payment')" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-full text-xs font-bold whitespace-nowrap">
+                                        <button onclick="toggleOrderStatus('${order.id}', 'waiting_payment')" class="flex-1 sm:flex-none px-4 py-2.5 bg-white border border-border text-subtle rounded-full text-xs font-bold whitespace-nowrap">
                                             ↺ Menunggu
                                         </button>
                                     ` : `
-                                        <button onclick="toggleOrderStatus('${order.id}', 'waiting_payment')" class="flex-1 sm:flex-none px-3.5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-full text-xs font-bold whitespace-nowrap">
+                                        <button onclick="toggleOrderStatus('${order.id}', 'waiting_payment')" class="flex-1 sm:flex-none px-4 py-2.5 bg-white border border-border text-subtle rounded-full text-xs font-bold whitespace-nowrap">
                                             ↺ Belum Selesai
                                         </button>
                                     `)}
                                 </div>
-                                <div class="flex gap-2">
-                                    <button onclick="confirmToCustomer('${order.id}', 'remind')" class="flex-1 sm:flex-none px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-[11px] font-bold shadow-sm whitespace-nowrap">
-                                        💬 WA Ingatkan Bayar
+                                <div class="flex gap-1.5 items-center">
+                                    <button onclick="sendOrderLinkWA('${order.id}')" class="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
+                                        Kirim Link Konfirmasi WA
                                     </button>
-                                    <button onclick="confirmToCustomer('${order.id}', 'processing')" class="flex-1 sm:flex-none px-3 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-full text-[11px] font-bold shadow-sm whitespace-nowrap">
-                                        💬 WA Info Diproses
+                                    <button type="button" title="Salin link orderan" onclick="copyEncodedText(this, '${encodeURIComponent(shareUrl)}')" class="copy-icon-btn !w-9 !h-9 !rounded-full">
+                                        ${COPY_SVG}
                                     </button>
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </article>
                 `;
             }).join('');
         }
