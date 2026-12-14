@@ -236,6 +236,12 @@
             lookupQuery: "",
             lookupLoading: false,
             lookupError: "",
+            showLookupVerify: false,      // Popup verifikasi 4 digit nomor HP saat lacak
+            lookupPendingQueue: "",
+            lookupPhone4: "",
+            lookupVerifyError: "",
+            lookupFailCount: 0,
+            lookupLockUntil: 0,
             activeOrderConfirm: null,
             orderHistoryIds: savedHistoryIds,
             orderHistoryMap: {},
@@ -260,6 +266,7 @@
             if (type === "tracked") { state.trackedOrder = null; try { window.history.replaceState(null, "", window.location.pathname); } catch {} }
             else if (type === "proof") state.previewProofImage = null;
             else if (type === "confirm") state.confirmDialog = null;
+            else if (type === "lookup_verify") { state.showLookupVerify = false; state.lookupPhone4 = ""; state.lookupVerifyError = ""; }
             else if (type === "voucher") state.showVoucherMismatchModal = false;
             else if (type === "schedule") state.showScheduleWarning = false;
             else if (type === "store_change") { state.showStoreChangeConfirm = false; state.pendingStoreCode = null; }
@@ -301,6 +308,7 @@
             const fallbackOrder = [
                 ["previewProofImage", "proof"],
                 ["confirmDialog", "confirm"],
+                ["showLookupVerify", "lookup_verify"],
                 ["showVoucherMismatchModal", "voucher"],
                 ["showScheduleWarning", "schedule"],
                 ["showStoreChangeConfirm", "store_change"],
@@ -1530,27 +1538,95 @@
             } catch { showToast("Gagal menyalin", "error"); }
         };
 
-        window.handleLookupOrder = async function() {
+        // Hapus data sensitif (nomor HP, info perangkat) sebelum ditampilkan di hasil lacak
+        window.sanitizeTrackedOrder = function(order) {
+            if (!order || typeof order !== "object") return order;
+            const { customerWa, customerWaRaw, deviceInfo, ...safe } = order;
+            return safe;
+        };
+
+        // Langkah 1: validasi nomor antrian lengkap (#008 / 008), lalu minta 4 digit nomor HP
+        window.handleLookupOrder = function() {
             const q = (state.lookupQuery || "").trim();
-            if (!q) { state.lookupError = "Ketik nomor antrian, contoh: #002"; render(); return; }
-            if (typeof window.fetchOrderByLookup !== "function") { state.lookupError = "Server belum siap."; render(); return; }
-            state.lookupLoading = true;
+            const m = q.match(/^#?\s*(\d{3,})$/);
+            if (!m) {
+                state.lookupError = "Masukkan nomor antrian lengkap, contoh: #008 atau 008";
+                render();
+                return;
+            }
+            const num = m[1].replace(/^0+(?=\d)/, "");
             state.lookupError = "";
+            state.lookupPendingQueue = num.padStart(3, "0");
+            state.lookupPhone4 = "";
+            state.lookupVerifyError = "";
+            if (!state.showLookupVerify) {
+                state.showLookupVerify = true;
+                pushNavEntry("lookup_verify");
+            }
+            render();
+            setTimeout(() => document.getElementById("lookupPhone4Input")?.focus(), 60);
+        };
+
+        // Langkah 2: cocokkan 4 digit terakhir nomor HP di orderan
+        window.submitLookupVerify = async function() {
+            if (state.lookupLoading) return;
+            const now = Date.now();
+            if (state.lookupLockUntil > now) {
+                const s = Math.ceil((state.lookupLockUntil - now) / 1000);
+                state.lookupVerifyError = `Terlalu banyak percobaan. Coba lagi dalam ${s} detik.`;
+                render();
+                return;
+            }
+            const pin = String(state.lookupPhone4 || "").replace(/\D/g, "");
+            if (pin.length !== 4) {
+                state.lookupVerifyError = "Masukkan 4 digit terakhir nomor HP.";
+                render();
+                return;
+            }
+            if (typeof window.fetchOrderByLookup !== "function") {
+                state.lookupVerifyError = "Server belum siap.";
+                render();
+                return;
+            }
+
+            state.lookupLoading = true;
+            state.lookupVerifyError = "";
             render();
             try {
-                const order = await window.fetchOrderByLookup(q);
+                const order = await window.fetchOrderByLookup(state.lookupPendingQueue);
+                const wa = order ? String(order.customerWa || order.customerWaRaw || "").replace(/\D/g, "") : "";
+                const ok = Boolean(order) && wa.length >= 4 && wa.slice(-4) === pin;
                 state.lookupLoading = false;
-                if (!order) {
-                    state.lookupError = "Pesanan tidak ditemukan. Pastikan nomor antrian benar.";
+
+                if (!ok) {
+                    state.lookupFailCount += 1;
+                    if (state.lookupFailCount >= 5) {
+                        state.lookupLockUntil = Date.now() + 60 * 1000;
+                        state.lookupFailCount = 0;
+                    }
+                    state.lookupVerifyError = "Nomor antrian atau 4 digit nomor HP tidak cocok.";
                     render();
                     return;
                 }
-                state.trackedOrder = order;
-                pushNavEntry("tracked");
+
+                state.lookupFailCount = 0;
+                state.showLookupVerify = false;
+                state.lookupPhone4 = "";
+                state.trackedOrder = window.sanitizeTrackedOrder(order);
+
+                // Ganti entri popup verifikasi dengan hasil lacak (agar tombol Back tetap rapi)
+                const idx = navStack.lastIndexOf("lookup_verify");
+                if (idx !== -1 && idx === navStack.length - 1) {
+                    navStack[idx] = "tracked";
+                    try { window.history.replaceState({ yasifNav: "tracked", depth: navStack.length }, ""); } catch {}
+                } else {
+                    if (idx !== -1) navStack.splice(idx, 1);
+                    pushNavEntry("tracked");
+                }
                 render();
             } catch (e) {
                 state.lookupLoading = false;
-                state.lookupError = "Gagal melacak pesanan. Coba lagi.";
+                state.lookupVerifyError = "Gagal melacak pesanan. Coba lagi.";
                 render();
             }
         };
@@ -2174,7 +2250,7 @@
                                     <input id="lookupOrderInput" type="text" value="${escapeHtml(state.lookupQuery)}"
                                         oninput="state.lookupQuery=this.value"
                                         onkeydown="if(event.key==='Enter') handleLookupOrder()"
-                                        placeholder="Contoh: #002 atau 2"
+                                        placeholder="Contoh: #008 atau 008"
                                         class="flex-1 bg-background border border-border rounded-full px-4 py-2 text-xs font-semibold focus:outline-none" />
                                     <button type="button" onclick="handleLookupOrder()" ${state.lookupLoading ? "disabled" : ""} class="px-4 py-2 rounded-full brand-button text-xs font-semibold shrink-0">
                                         ${state.lookupLoading ? "..." : "Lacak"}
@@ -2342,6 +2418,28 @@
                                 <li>Bayar via QRIS sesuai nominal, konfirmasi ke Admin WA, lalu pantau bukti pesanan di menu Riwayat.</li>
                             </ol>
                             <button onclick="closeModalBack('tutorial')" class="w-full py-3 brand-button rounded-full text-sm font-semibold">Mengerti</button>
+                        </div>
+                    </div>`;
+            }
+            if (state.showLookupVerify) {
+                html += `
+                    <div class="fixed inset-0 z-[150] flex items-center justify-center p-4">
+                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('lookup_verify')"></div>
+                        <div class="luxury-panel w-full max-w-[380px] rounded-[2rem] z-10 p-6 text-center">
+                            <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold mb-1.5">Lacak Antrian #${escapeHtml(state.lookupPendingQueue)}</p>
+                            <h3 class="font-heading text-xl font-semibold text-foreground mb-2">Verifikasi Pemilik Pesanan</h3>
+                            <p class="text-xs text-subtle leading-relaxed mb-4">Masukkan <strong class="text-foreground">4 digit terakhir</strong> nomor WhatsApp yang dipakai saat memesan.</p>
+                            <input id="lookupPhone4Input" type="tel" inputmode="numeric" maxlength="4" autocomplete="off"
+                                value="${escapeHtml(state.lookupPhone4)}"
+                                oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4); state.lookupPhone4=this.value"
+                                onkeydown="if(event.key==='Enter') submitLookupVerify()"
+                                placeholder="••••"
+                                class="w-full bg-background border border-border rounded-2xl px-4 py-3 text-center text-2xl font-heading font-bold tracking-[0.5em] focus:outline-none focus:border-[#B43A34]/40" />
+                            ${state.lookupVerifyError ? `<p class="text-[11px] brand-text font-semibold mt-2.5">${escapeHtml(state.lookupVerifyError)}</p>` : ""}
+                            <div class="flex gap-2.5 mt-5">
+                                <button onclick="closeModalBack('lookup_verify')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Batal</button>
+                                <button onclick="submitLookupVerify()" ${state.lookupLoading ? "disabled" : ""} class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">${state.lookupLoading ? "Mencari..." : "Lacak"}</button>
+                            </div>
                         </div>
                     </div>`;
             }
@@ -2593,7 +2691,7 @@
         if (urlOrderParam) {
             window.fetchOrderByLookup(urlOrderParam).then((ord) => {
                 if (ord) {
-                    state.trackedOrder = ord;
+                    state.trackedOrder = window.sanitizeTrackedOrder(ord);
                     pushNavEntry("tracked");
                     render();
                 } else {
