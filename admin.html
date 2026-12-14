@@ -1051,19 +1051,14 @@
             if (!order) return;
 
             const orderLink = getOrderShareUrl(order.id);
-            const hasProof = getOrderProofImages(order).length > 0;
-
-            const statusSentence = hasProof
-                ? `sudah selesai diproses dan bukti pesanan sudah siap. ☕`
-                : `sudah masuk dan sedang diproses. ☕`;
 
             const msg = [
-                `Halo Kak *${order.customerName}*, pesanan Kopi Kenangan kamu (*#${order.queueNumber}*) ${statusSentence}`,
+                `Halo Kak *${order.customerName}*, pesanan Kopi Kenangan kamu *#${order.queueNumber}* sudah diproses.`,
                 ``,
-                `Untuk melihat detail pesanan dan mengunduh bukti pick up, silakan buka menu *Riwayat* (masukkan nomor *#${order.queueNumber}*) atau klik link berikut:`,
+                `Untuk melihat detail pesanan dan mengunduh bukti pick up, silakan buka menu *Riwayat* *#${order.queueNumber}* atau klik link berikut:`,
                 orderLink,
                 ``,
-                `Terima kasih sudah order di *Yasif Store*!`
+                `Terima kasih sudah order di *Yasif Store*`
             ].join('\n');
 
             window.open(`https://wa.me/${order.customerWa}?text=${encodeURIComponent(msg)}`, '_blank');
