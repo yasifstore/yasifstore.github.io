@@ -231,6 +231,11 @@
             closeReason: "",
             closeTime: "",
             minPurchase32k: false,
+            wifiPassword: "",
+            trackedOrder: null,
+            lookupQuery: "",
+            lookupLoading: false,
+            lookupError: "",
             activeOrderConfirm: null,
             orderHistoryIds: savedHistoryIds,
             orderHistoryMap: {},
@@ -252,7 +257,8 @@
         }
 
         function closeTopStateByType(type) {
-            if (type === "proof") state.previewProofImage = null;
+            if (type === "tracked") { state.trackedOrder = null; try { window.history.replaceState(null, "", window.location.pathname); } catch {} }
+            else if (type === "proof") state.previewProofImage = null;
             else if (type === "confirm") state.confirmDialog = null;
             else if (type === "voucher") state.showVoucherMismatchModal = false;
             else if (type === "schedule") state.showScheduleWarning = false;
@@ -1513,9 +1519,118 @@
             render();
         };
 
-        // ============================================================
-        // RENDER UI (SIMPEL, ELEGAN, MINIM WARNA RAMAI)
-        // ============================================================
+        window.copyTextQuick = async function(text, msg = "Berhasil disalin!") {
+            try {
+                if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+                else {
+                    const ta = document.createElement("textarea");
+                    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+                }
+                showToast(msg);
+            } catch { showToast("Gagal menyalin", "error"); }
+        };
+
+        window.handleLookupOrder = async function() {
+            const q = (state.lookupQuery || "").trim();
+            if (!q) { state.lookupError = "Ketik nomor antrian, contoh: #002"; render(); return; }
+            if (typeof window.fetchOrderByLookup !== "function") { state.lookupError = "Server belum siap."; render(); return; }
+            state.lookupLoading = true;
+            state.lookupError = "";
+            render();
+            try {
+                const order = await window.fetchOrderByLookup(q);
+                state.lookupLoading = false;
+                if (!order) {
+                    state.lookupError = "Pesanan tidak ditemukan. Pastikan nomor antrian benar.";
+                    render();
+                    return;
+                }
+                state.trackedOrder = order;
+                pushNavEntry("tracked");
+                render();
+            } catch (e) {
+                state.lookupLoading = false;
+                state.lookupError = "Gagal melacak pesanan. Coba lagi.";
+                render();
+            }
+        };
+
+        function renderWifiBanner() {
+            const pass = (state.wifiPassword || "").trim();
+            return `
+                <div class="premium-surface rounded-[1.25rem] px-4 py-3 mb-4 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[10px] uppercase tracking-[0.2em] brand-text font-bold">WiFi Kopi Kenangan Hari Ini</p>
+                        <p class="text-xs text-subtle mt-0.5">
+                            User: <strong class="text-foreground">kopikenangan</strong> · Pass:
+                            <strong class="text-foreground">${pass ? escapeHtml(pass) : "Ada di struk pesanan"}</strong>
+                        </p>
+                    </div>
+                    ${pass ? `<button type="button" onclick="copyTextQuick('${escapeHtml(pass)}', 'Password WiFi disalin!')" class="px-3.5 py-1.5 rounded-full brand-button-soft text-[11px] font-bold shrink-0">Salin</button>` : ""}
+                </div>
+            `;
+        }
+
+        function renderTrackedOrderModal() {
+            const o = state.trackedOrder;
+            if (!o) return "";
+            const isDone = o.status === "completed";
+            const isProc = o.status === "processing";
+            const imgs = getOrderProofImages(o);
+            const showImgs = isProofStillValid(o) && imgs.length > 0;
+            return `
+                <div class="fixed inset-0 z-[145] flex items-center justify-center p-4">
+                    <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('tracked')"></div>
+                    <div class="luxury-panel w-full max-w-[440px] max-h-[92vh] overflow-y-auto rounded-[2rem] z-10 p-6 relative">
+                        <button onclick="closeModalBack('tracked')" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-border text-subtle">✕</button>
+                        <div class="text-center mb-4">
+                            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold border mb-2 ${isDone ? "bg-emerald-50 text-emerald-800 border-emerald-200" : isProc ? "bg-sky-50 text-sky-800 border-sky-200" : "bg-amber-50 text-amber-900 border-amber-200"}">
+                                ${isDone ? "Selesai" : isProc ? "Sedang Diproses" : "Menunggu Pembayaran"}
+                            </span>
+                            <h3 class="font-heading text-2xl font-bold text-foreground">Antrian #${escapeHtml(o.queueNumber)}</h3>
+                            <p class="text-xs text-subtle mt-0.5">${escapeHtml(o.customerName)} · ${escapeHtml(o.storeName)}</p>
+                            <p class="text-[11px] text-subtle">${escapeHtml(o.dateStr || "")}</p>
+                        </div>
+
+                        <div class="bg-background rounded-2xl p-3.5 border border-border space-y-2 text-xs mb-4">
+                            ${(o.items || []).map((it) => `
+                                <div class="flex justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-foreground">${escapeHtml(it.name)} (${it.quantity}×)</p>
+                                        <p class="text-[10px] text-subtle">${[it.size, it.sugar, it.oatside ? "Oatside" : "", it.juwara ? "Juwara" : ""].filter(Boolean).join(" • ")}</p>
+                                        ${it.note ? `<p class="text-[10px] text-subtle italic">${escapeHtml(it.note)}</p>` : ""}
+                                    </div>
+                                    <span class="font-bold shrink-0">${formatPrice((it.promoPrice || 0) * (it.quantity || 1))}</span>
+                                </div>`).join("")}
+                            <div class="flex justify-between pt-2 border-t border-border font-bold text-sm">
+                                <span>Total</span>
+                                <span class="brand-text">${formatPrice(o.totalPrice)}</span>
+                            </div>
+                        </div>
+
+                        ${showImgs ? `
+                            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 mb-4">
+                                <p class="text-xs font-bold text-emerald-900 mb-2">Bukti Pesanan (${imgs.length} Foto)</p>
+                                <div class="grid ${imgs.length === 1 ? "grid-cols-1" : "grid-cols-2"} gap-2">
+                                    ${imgs.map((src, i) => `
+                                        <div class="bg-white rounded-xl overflow-hidden border border-emerald-200">
+                                            <img src="${src}" onclick="state.previewProofImage={images:${JSON.stringify(imgs).replace(/"/g, "&quot;")},index:${i}}; pushNavEntry('proof'); render()" class="w-full ${imgs.length === 1 ? "max-h-60 object-contain" : "h-32 object-cover"} cursor-pointer" />
+                                            <a href="${src}" download="Bukti-Pesanan-${escapeHtml(o.queueNumber)}-${i + 1}.jpg" class="block py-1.5 bg-emerald-600 text-white text-[11px] font-bold text-center">Unduh Foto #${i + 1}</a>
+                                        </div>`).join("")}
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="bg-background border border-border rounded-2xl p-3.5 text-center text-xs text-subtle mb-4">
+                                ${o.proofExpired ? "Foto bukti sudah melewati 2 hari dan otomatis dihapus." : "Bukti pesanan belum diupload admin. Cek lagi sebentar ya."}
+                            </div>
+                        `}
+
+                        <button onclick="closeModalBack('tracked')" class="w-full py-3 brand-button rounded-full text-sm font-semibold">Tutup</button>
+                    </div>
+                </div>
+            `;
+        }
+
         function renderHeader() {
             const pendingCount = getPendingHistoryCount();
             const totalHistory = state.orderHistoryIds.filter((id) => state.orderHistoryMap[id]).length;
@@ -1697,6 +1812,8 @@
                             <button onclick="openStoreSearch()" class="px-4 py-2 rounded-full brand-button-soft text-xs font-semibold">Ganti Cabang</button>
                         </div>
                     </div>
+
+                    ${renderWifiBanner()}
 
                     <!-- Search & Category Rail -->
                     <div class="sticky top-16 z-20 bg-background/95 backdrop-blur-sm py-2.5 mb-4 border-b border-border/60">
@@ -2051,6 +2168,20 @@
                             <button onclick="closeModalBack('history')" class="w-9 h-9 rounded-full border border-border text-subtle">✕</button>
                         </div>
                         <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-background">
+                            <div class="bg-surface border border-border rounded-2xl p-3.5">
+                                <label class="block text-[10px] uppercase tracking-[0.2em] brand-text font-bold mb-2">Lacak Pesanan dengan Nomor Antrian</label>
+                                <div class="flex gap-2">
+                                    <input id="lookupOrderInput" type="text" value="${escapeHtml(state.lookupQuery)}"
+                                        oninput="state.lookupQuery=this.value"
+                                        onkeydown="if(event.key==='Enter') handleLookupOrder()"
+                                        placeholder="Contoh: #002 atau 2"
+                                        class="flex-1 bg-background border border-border rounded-full px-4 py-2 text-xs font-semibold focus:outline-none" />
+                                    <button type="button" onclick="handleLookupOrder()" ${state.lookupLoading ? "disabled" : ""} class="px-4 py-2 rounded-full brand-button text-xs font-semibold shrink-0">
+                                        ${state.lookupLoading ? "..." : "Lacak"}
+                                    </button>
+                                </div>
+                                ${state.lookupError ? `<p class="text-[11px] brand-text font-semibold mt-2">${escapeHtml(state.lookupError)}</p>` : ""}
+                            </div>
                             ${orders.length === 0 ? `<div class="py-16 text-center text-xs text-subtle">Belum ada riwayat pesanan di perangkat ini.</div>` : orders.map((o) => {
                                 const isDone = o.status === "completed";
                                 const isProc = o.status === "processing";
@@ -2259,6 +2390,7 @@
                             <h2 class="font-heading text-2xl font-bold mb-2">Yasif Store Sedang Tutup</h2>
                             <p class="text-sm text-subtle mb-4">${escapeHtml(state.closeReason || "Admin sedang istirahat sebentar.")}</p>
                             ${state.closeTime ? `<p class="text-xs text-subtle mb-5">Ditutup sejak ${escapeHtml(state.closeTime)}</p>` : ""}
+                            <div class="text-left">${renderWifiBanner()}</div>
                             <div class="space-y-2.5">
                                 <button onclick="openHistoryModal()" class="w-full py-3 brand-button-soft rounded-full text-xs font-bold">Lihat Riwayat Pesanan</button>
                                 <a href="https://wa.me/${ADMIN_WA}" class="block w-full py-3 border border-border rounded-full text-xs font-semibold">Hubungi Admin</a>
@@ -2268,6 +2400,7 @@
                     ${state.showHistory ? renderHistoryModal() : ""}
                     ${state.activeOrderConfirm ? renderOrderConfirmModal() : ""}
                     ${renderAuxiliaryModals()}
+                    ${state.trackedOrder ? renderTrackedOrderModal() : ""}
                 `;
                 return;
             }
@@ -2295,6 +2428,7 @@
                 ${state.showHistory ? renderHistoryModal() : ""}
                 ${state.activeOrderConfirm ? renderOrderConfirmModal() : ""}
                 ${renderAuxiliaryModals()}
+                ${state.trackedOrder ? renderTrackedOrderModal() : ""}
             `;
 
             const nEl = document.getElementById("note-scroll-container");
@@ -2323,9 +2457,10 @@
     </script>
 
     <!-- FIREBASE INTEGRATION (TERHUBUNG LANGSUNG DENGAN ADMIN.HTML) -->
+    <!-- FIREBASE INTEGRATION (TERHUBUNG LANGSUNG DENGAN ADMIN.HTML) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-        import { getDatabase, ref, onValue, set, update, remove, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+        import { getDatabase, ref, onValue, get, set, update, remove, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyB1sNl7HsyQoG_3_UbS-H8QYmjla8i6fKc",
@@ -2352,6 +2487,7 @@
             state.closeReason = s.reason || "";
             state.closeTime = s.time || "";
             state.minPurchase32k = s.minPurchase32k === true;
+            state.wifiPassword = s.wifiPassword ? String(s.wifiPassword) : "";
             render();
         });
 
@@ -2378,6 +2514,7 @@
             const dateStr = now.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " WIB";
             const fullOrder = { ...payload, id: orderId, queueNumber, createdAt: Date.now(), dateStr };
             await set(ref(db, `orders/${orderId}`), fullOrder);
+            await set(ref(db, `order_lookup/${todayKey}/${queueNumber}`), orderId).catch(() => {});
             return fullOrder;
         };
 
@@ -2415,7 +2552,55 @@
             });
         };
 
+        window.fetchOrderByLookup = async function(rawInput) {
+            const clean = String(rawInput || "").trim();
+            if (!clean) return null;
+
+            // Jika input berupa ID lengkap (ORD-...)
+            if (/^ORD-/i.test(clean)) {
+                const snap = await get(ref(db, `orders/${clean}`));
+                return snap.exists() ? snap.val() : null;
+            }
+
+            // Jika input berupa angka antrian (#002 / 002 / 2) -> cek hari ini dulu
+            const digits = clean.replace(/\D/g, "");
+            if (!digits) return null;
+            const padded = digits.padStart(3, "0");
+
+            const now = new Date();
+            const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            const idxSnap = await get(ref(db, `order_lookup/${todayKey}/${padded}`));
+            if (idxSnap.exists()) {
+                const ordSnap = await get(ref(db, `orders/${idxSnap.val()}`));
+                if (ordSnap.exists()) return ordSnap.val();
+            }
+
+            // Cek kemarin (jaga-jaga orderan lewat tengah malam)
+            const yest = new Date(Date.now() - 86400000);
+            const yestKey = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, "0")}-${String(yest.getDate()).padStart(2, "0")}`;
+            const ySnap = await get(ref(db, `order_lookup/${yestKey}/${padded}`));
+            if (ySnap.exists()) {
+                const ordSnap = await get(ref(db, `orders/${ySnap.val()}`));
+                if (ordSnap.exists()) return ordSnap.val();
+            }
+            return null;
+        };
+
         window.syncOrderHistoryFromFirebase();
+
+        // Auto-buka detail pesanan jika pengunjung datang dari link ?order=ORD-...
+        const urlOrderParam = new URLSearchParams(window.location.search).get("order");
+        if (urlOrderParam) {
+            window.fetchOrderByLookup(urlOrderParam).then((ord) => {
+                if (ord) {
+                    state.trackedOrder = ord;
+                    pushNavEntry("tracked");
+                    render();
+                } else {
+                    showToast("Pesanan tidak ditemukan atau sudah dihapus.", "error");
+                }
+            }).catch(() => {});
+        }
     </script>
 </body>
 </html>
