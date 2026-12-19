@@ -1212,26 +1212,53 @@
 
         function solveVoucherPlan(cart, onlyVoucherB) {
             if (!cart || cart.length === 0) {
-                return { isUnderMinB: false, isOverMaxB: false, minPromoPrice: 33000, maxPromoPrice: 0, extraCost: 0, sortedCart: [] };
+                return {
+                    isUnderMinB: false, isOverMaxB: false,
+                    minPromoPrice: 33000, maxPromoPrice: 39000,
+                    minNormalTotal: 50000, maxNormalTotal: 62000,
+                    totalNormal: 0, currentPromoSum: 0, groupCount: 1,
+                    overCapCost: 0, overCapExcessNormal: 0, singleAFee: 0, extraCost: 0,
+                    sortedCart: [],
+                };
             }
             const units = [];
+            let addonTotal = 0;
             cart.forEach((item) => {
+                const qty = item.quantity || 1;
                 const orig = item.originalPrice || Math.max(0, (item.promoPrice - 4000) * 2);
-                for (let i = 0; i < (item.quantity || 1); i++) units.push({ ...item, quantity: 1, _orig: orig });
+                addonTotal += Number(item.addonPriceTotal || 0) * qty;
+                for (let i = 0; i < qty; i++) units.push({ ...item, quantity: 1, _orig: orig });
             });
             const totalNormal = units.reduce((s, u) => s + u._orig, 0);
-            const minPromoPrice = 25000 + (Math.max(2, units.length) * 4000);
+            const currentPromoSum = cart.reduce((s, i) => s + ((i.promoPrice || 0) * (i.quantity || 0)), 0);
+            const minPromoPrice = 25000 + (Math.max(2, units.length) * 4000) + addonTotal;
 
             if (onlyVoucherB && totalNormal < 50000) {
-                return { isUnderMinB: true, isOverMaxB: false, minPromoPrice, maxPromoPrice: 0, extraCost: 0, sortedCart: cart };
+                const maxPromoPrice = 31000 + (Math.max(2, units.length) * 4000) + addonTotal;
+                return {
+                    isUnderMinB: true, isOverMaxB: false,
+                    minPromoPrice, maxPromoPrice,
+                    minNormalTotal: 50000, maxNormalTotal: 62000,
+                    totalNormal, currentPromoSum, groupCount: 1,
+                    overCapCost: 0, overCapExcessNormal: 0, singleAFee: 0, extraCost: 0,
+                    sortedCart: cart,
+                };
             }
             if (units.length === 2 && !onlyVoucherB && totalNormal <= 72000) {
-                return { isUnderMinB: false, isOverMaxB: false, minPromoPrice: 0, maxPromoPrice: 0, extraCost: 0, sortedCart: cart };
+                return {
+                    isUnderMinB: false, isOverMaxB: false,
+                    minPromoPrice: 0, maxPromoPrice: 0,
+                    minNormalTotal: 0, maxNormalTotal: 72000,
+                    totalNormal, currentPromoSum, groupCount: 1,
+                    overCapCost: 0, overCapExcessNormal: 0, singleAFee: 0, extraCost: 0,
+                    sortedCart: cart,
+                };
             }
 
             units.sort((a, b) => b._orig - a._orig);
             const evaluatePartition = (groups) => {
-                let extraCost = 0, nombok = 0, countA = 0, singleItemA = 0;
+                let overCapCost = 0, overCapExcessNormal = 0, singleAFee = 0;
+                let nombok = 0, countA = 0, singleItemA = 0;
                 const typedGroups = [];
                 for (const g of groups) {
                     const sum = g.reduce((s, u) => s + u._orig, 0);
@@ -1239,7 +1266,10 @@
                         if (sum < 50000) return null;
                         const loss = Math.max(0, Math.ceil((sum - 60000) / 2));
                         nombok += loss;
-                        if (sum > 62000) extraCost += loss;
+                        if (sum > 62000) {
+                            overCapCost += loss;
+                            overCapExcessNormal += (sum - 60000);
+                        }
                         typedGroups.push({ type: "B", sum, items: [...g] });
                     } else {
                         if (sum >= 50000 && sum <= 62000) {
@@ -1248,7 +1278,10 @@
                         } else {
                             const loss = Math.max(0, Math.ceil((sum - 70000) / 2));
                             nombok += loss;
-                            if (sum > 72000) extraCost += loss;
+                            if (sum > 72000) {
+                                overCapCost += loss;
+                                overCapExcessNormal += (sum - 70000);
+                            }
                             countA++;
                             if (g.length === 1) singleItemA++;
                             typedGroups.push({ type: "A", sum, items: [...g] });
@@ -1276,16 +1309,17 @@
                     );
 
                     if (is3Menu2B1A) {
-                        extraCost += 1000;
+                        singleAFee = 1000;
                     } else if (is3Menu2A1B) {
-                        extraCost += 2000;
+                        singleAFee = 2000;
                     } else if (is4Menu3A1A) {
                         // Pengecualian: 4 menu (3 menu Voucher A + 1 menu Voucher A) bebas fee
                     } else if (singleItemA > 0) {
-                        extraCost += singleItemA * 2000;
+                        singleAFee = singleItemA * 2000;
                     }
                 }
-                return { extraCost, nombok, countA, groupCount: groups.length, typedGroups };
+                const extraCost = overCapCost + singleAFee;
+                return { overCapCost, overCapExcessNormal, singleAFee, extraCost, nombok, countA, groupCount: groups.length, typedGroups };
             };
 
             const isBetter = (cand, best) => {
@@ -1340,11 +1374,24 @@
                 sortedCart.push(...merged);
             });
 
-            const maxPromoPrice = onlyVoucherB ? (bestResult.typedGroups.length * 31000) + (units.length * 4000) : 0;
-            const currentPromoSum = cart.reduce((s, i) => s + ((i.promoPrice || 0) * (i.quantity || 0)), 0);
-            const isOverMaxB = Boolean(onlyVoucherB && bestResult.extraCost > 0 && currentPromoSum > maxPromoPrice);
+            const groupCount = bestResult.typedGroups.length || 1;
+            const resolvedMinPromoPrice = onlyVoucherB ? (groupCount * 25000) + (Math.max(2, units.length) * 4000) + addonTotal : 0;
+            const maxPromoPrice = onlyVoucherB ? (groupCount * 31000) + (units.length * 4000) + addonTotal : 0;
+            const minNormalTotal = onlyVoucherB ? groupCount * 50000 : 0;
+            const maxNormalTotal = onlyVoucherB ? groupCount * 62000 : groupCount * 72000;
+            const isOverMaxB = Boolean(onlyVoucherB && bestResult.overCapCost > 0);
 
-            return { isUnderMinB: false, isOverMaxB, minPromoPrice, maxPromoPrice, extraCost: bestResult.extraCost, sortedCart };
+            return {
+                isUnderMinB: false, isOverMaxB,
+                minPromoPrice: resolvedMinPromoPrice, maxPromoPrice,
+                minNormalTotal, maxNormalTotal,
+                totalNormal, currentPromoSum, groupCount,
+                overCapCost: bestResult.overCapCost,
+                overCapExcessNormal: bestResult.overCapExcessNormal,
+                singleAFee: bestResult.singleAFee,
+                extraCost: bestResult.extraCost,
+                sortedCart,
+            };
         }
 
         const getVoucherPlan = () => solveVoucherPlan(state.cart, state.minPurchase32k);
@@ -1418,7 +1465,17 @@
             if (state.orderType === "scheduled" && !state.scheduledTime) return showToast("Pilih jam pengambilan dulu!", "error");
 
             const plan = getVoucherPlan();
-            if (plan.isUnderMinB) return showToast(`Minimal pembelian promo saat ini ${formatPrice(plan.minPromoPrice)}.`, "error");
+            if (plan.isUnderMinB) {
+                return showToast(`Nominal promo minimal ${formatPrice(plan.minPromoPrice)} (saat ini ${formatPrice(plan.currentPromoSum)}). Tambah menu dulu ya.`, "error");
+            }
+            // Popup konfirmasi HANYA muncul jika melebihi batas nominal voucher (overCapCost > 0)
+            // Fee Voucher A 1 menu (+1k/+2k) langsung tertera di keranjang tanpa popup
+            if (plan.overCapCost > 0 && !state.acceptedVoucherSurcharge) {
+                state.showVoucherMismatchModal = true;
+                pushNavEntry("voucher");
+                render();
+                return;
+            }
             if (typeof window.submitOrderToFirebase !== "function") {
                 return showToast("Sedang menghubungkan ke server, coba sesaat lagi...", "error");
             }
@@ -1480,6 +1537,11 @@
                 const cartIdx = navStack.lastIndexOf("cart");
                 if (cartIdx !== -1) navStack.splice(cartIdx, 1);
                 state.showCart = false;
+                // Buka halaman Riwayat otomatis di belakang pop-up QRIS
+                if (!state.showHistory) {
+                    state.showHistory = true;
+                    pushNavEntry("history");
+                }
                 state.activeOrderConfirm = savedOrder;
                 pushNavEntry("order_confirm");
                 showToast(`Pesanan masuk! Antrian #${savedOrder.queueNumber}`);
@@ -1505,6 +1567,46 @@
             state.activeOrderConfirm = o;
             pushNavEntry("order_confirm");
             render();
+        };
+
+        window.openHistoryFromOrderConfirm = function() {
+            const hadConfirm = Boolean(state.activeOrderConfirm);
+            if (!state.showHistory) {
+                state.showHistory = true;
+                pushNavEntry("history");
+            }
+            if (typeof window.syncOrderHistoryFromFirebase === "function") {
+                window.syncOrderHistoryFromFirebase();
+            }
+            if (hadConfirm) closeModalBack("order_confirm");
+            else render();
+        };
+
+        window.confirmVoucherSurchargeAndContinue = function() {
+            state.acceptedVoucherSurcharge = true;
+            state.showVoucherMismatchModal = false;
+            const idx = navStack.lastIndexOf("voucher");
+            if (idx !== -1 && idx === navStack.length - 1) {
+                navStack[idx] = "confirm";
+                try { window.history.replaceState({ yasifNav: "confirm", depth: navStack.length }, ""); } catch {}
+                state.confirmDialog = {
+                    title: "Kirim Pesanan?",
+                    message: `Pastikan cabang ${state.storeLocation} dan pesananmu sudah benar.`,
+                    confirmText: "Kirim",
+                    cancelText: "Kembali",
+                    onConfirm: () => executeSubmitOrder(),
+                };
+                render();
+                return;
+            }
+            if (idx !== -1) navStack.splice(idx, 1);
+            openConfirmDialog({
+                title: "Kirim Pesanan?",
+                message: `Pastikan cabang ${state.storeLocation} dan pesananmu sudah benar.`,
+                confirmText: "Kirim",
+                cancelText: "Kembali",
+                onConfirm: () => executeSubmitOrder(),
+            });
         };
 
         window.cancelCustomerOrder = function(orderId) {
@@ -2174,7 +2276,28 @@
                         <div id="cart-scroll-container" class="flex-1 overflow-y-auto px-5 py-5 space-y-4">
                             ${state.cart.length === 0 ? `<div class="py-16 text-center text-xs text-subtle">Keranjang masih kosong.</div>` : `
                                 ${getTotalItems() < 2 ? `<div class="bg-[#B43A34]/10 border border-[#B43A34]/20 p-3.5 rounded-2xl text-xs text-[#B43A34] font-semibold">Minimal pembelian 2 item (bisa mix minuman/makanan).</div>` : ""}
-                                ${plan.isUnderMinB ? `<div class="bg-[#B43A34]/10 border border-[#B43A34]/20 p-3.5 rounded-2xl text-xs text-[#B43A34] font-semibold">Minimal pembelian promo saat ini ${formatPrice(plan.minPromoPrice)}.</div>` : ""}
+                                ${plan.isUnderMinB ? (() => {
+                                    const needPromo = Math.max(0, plan.minPromoPrice - plan.currentPromoSum);
+                                    const needNormal = Math.max(0, 50000 - plan.totalNormal);
+                                    return `
+                                    <div class="bg-amber-50 border border-amber-300 p-3.5 rounded-2xl text-xs text-amber-950 space-y-1 leading-relaxed">
+                                        <p class="font-bold text-[#8B1E1E]">Mode Voucher Min. 33k — Pesanan Belum Cukup</p>
+                                        <p>Saat ini: <strong>${formatPrice(plan.currentPromoSum)}</strong> (harga normal ${formatPrice(plan.totalNormal)}).</p>
+                                        <p>Batas untuk ${Math.max(2, getTotalItems())} item (1 voucher): min. <strong>${formatPrice(plan.minPromoPrice)}</strong> s/d maks. <strong>${formatPrice(plan.maxPromoPrice)}</strong> (normal ${formatPrice(plan.minNormalTotal)}–${formatPrice(plan.maxNormalTotal)}).</p>
+                                        <p class="font-semibold text-amber-900">Kurang sekitar ${formatPrice(needPromo)} lagi (${formatPrice(needNormal)} harga normal). Silakan tambah menu atau upgrade ukuran/susu ya.</p>
+                                    </div>`;
+                                })() : ""}
+                                ${plan.isOverMaxB ? (() => {
+                                    const nextVoucherNeed = Math.max(0, ((plan.groupCount + 1) * 50000) - plan.totalNormal);
+                                    return `
+                                    <div class="bg-rose-50 border border-rose-300 p-3.5 rounded-2xl text-xs text-rose-950 space-y-1 leading-relaxed">
+                                        <p class="font-bold text-[#8B1E1E]">Mode Voucher Min. 33k — Melebihi Batas Maksimal</p>
+                                        <p>Saat ini: <strong>${formatPrice(plan.currentPromoSum)}</strong> (harga normal ${formatPrice(plan.totalNormal)}).</p>
+                                        <p>Batas untuk ${getTotalItems()} item (${plan.groupCount} voucher): min. <strong>${formatPrice(plan.minPromoPrice)}</strong> s/d maks. <strong>${formatPrice(plan.maxPromoPrice)}</strong> (normal ${formatPrice(plan.minNormalTotal)}–${formatPrice(plan.maxNormalTotal)}).</p>
+                                        <p class="font-semibold text-[#8B1E1E]">Melebihi ${formatPrice(plan.overCapExcessNormal)} harga normal → kena fee tambahan +${formatPrice(plan.overCapCost)}.</p>
+                                        <p class="text-rose-900">Silakan kurangi menu/ukuran agar tanpa fee, atau tambah menu sekitar ${formatPrice(nextVoucherNeed)} harga normal supaya bisa dibagi ${plan.groupCount + 1} voucher.</p>
+                                    </div>`;
+                                })() : ""}
 
                                 <div class="space-y-2.5">
                                     ${state.cart.map((item) => `
@@ -2242,10 +2365,15 @@
 
                         ${state.cart.length > 0 ? `
                             <div class="px-6 py-4 bg-surface border-t border-border shrink-0">
-                                ${plan.extraCost > 0 ? `
-                                    <div class="flex justify-between text-xs font-bold text-[#B43A34] mb-1.5">
+                                ${plan.overCapCost > 0 ? `
+                                    <div class="flex justify-between text-xs font-bold text-[#B43A34] mb-1">
+                                        <span>Fee melebihi batas nominal (+${formatPrice(plan.overCapExcessNormal)} normal)</span>
+                                        <span class="shrink-0 ml-2">+ ${formatPrice(plan.overCapCost)}</span>
+                                    </div>` : ""}
+                                ${plan.singleAFee > 0 ? `
+                                    <div class="flex justify-between text-xs font-bold text-[#B43A34] mb-1">
                                         <span>Fee melebihi batas voucher</span>
-                                        <span>+ ${formatPrice(plan.extraCost)}</span>
+                                        <span class="shrink-0 ml-2">+ ${formatPrice(plan.singleAFee)}</span>
                                     </div>` : ""}
                                 <div class="flex items-center justify-between mb-3.5">
                                     <span class="text-xs uppercase tracking-wider text-subtle font-bold">Total</span>
@@ -2346,8 +2474,16 @@
                                 <img src="qris.png" alt="QRIS Yasif Store" class="w-full max-h-[36vh] object-contain mx-auto" />
                             </div>
                             <button onclick="openPaymentConfirmationWA('${live.id}')" class="w-full py-3.5 brand-button rounded-full font-semibold text-sm mb-2">Konfirmasi ke Admin (WA)</button>
-                            <a href="qris.png" download="QRIS-Yasif-Store.png" class="block w-full py-2.5 border border-border rounded-full text-xs font-semibold text-foreground">Download QRIS</a>
-                        ` : `<button onclick="closeModalBack('order_confirm')" class="w-full py-3 brand-button rounded-full font-semibold text-sm">Tutup</button>`}
+                            <div class="flex gap-2">
+                                <a href="qris.png" download="QRIS-Yasif-Store.png" class="flex-1 py-2.5 border border-border rounded-full text-xs font-semibold text-foreground text-center">Download QRIS</a>
+                                <button onclick="openHistoryFromOrderConfirm()" class="flex-1 py-2.5 brand-button-soft rounded-full text-xs font-bold">Lihat Riwayat</button>
+                            </div>
+                        ` : `
+                            <div class="flex gap-2">
+                                <button onclick="openHistoryFromOrderConfirm()" class="flex-1 py-3 brand-button rounded-full font-semibold text-sm">Lihat Riwayat</button>
+                                <button onclick="closeModalBack('order_confirm')" class="flex-1 py-3 border border-border rounded-full font-semibold text-sm">Tutup</button>
+                            </div>
+                        `}
                     </div>
                 </div>
             `;
@@ -2413,6 +2549,43 @@
                             <div class="flex gap-2.5">
                                 <button onclick="closeModalBack('schedule')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Batal</button>
                                 <button onclick="state.orderType='scheduled'; closeModalBack('schedule')" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Lanjut</button>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+            if (state.showVoucherMismatchModal) {
+                const plan = getVoucherPlan();
+                const capLabel = state.minPurchase32k ? "Rp 60.000 (toleransi Rp 62.000)" : "Rp 70.000 (toleransi Rp 72.000)";
+                html += `
+                    <div class="fixed inset-0 z-[130] flex items-center justify-center p-4">
+                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('voucher')"></div>
+                        <div class="luxury-panel w-full max-w-[390px] rounded-[2rem] z-10 p-6 text-center">
+                            <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold mb-1.5">Melebihi Batas Voucher</p>
+                            <h3 class="font-heading text-xl font-semibold mb-2">Konfirmasi Biaya Tambahan</h3>
+                            <p class="text-xs text-subtle leading-relaxed mb-3">
+                                Harga normal pesananmu melebihi batas nominal voucher ${capLabel} sebesar
+                                <strong class="text-foreground">${formatPrice(plan.overCapExcessNormal)}</strong>,
+                                sehingga dikenakan biaya tambahan:
+                            </p>
+                            <div class="bg-background border border-border rounded-2xl p-3 mb-4 space-y-1.5 text-xs">
+                                <div class="flex justify-between">
+                                    <span class="text-subtle">Fee melebihi batas nominal</span>
+                                    <strong class="brand-text">+ ${formatPrice(plan.overCapCost)}</strong>
+                                </div>
+                                ${plan.singleAFee > 0 ? `
+                                    <div class="flex justify-between">
+                                        <span class="text-subtle">Fee Voucher A (1 menu)</span>
+                                        <strong class="brand-text">+ ${formatPrice(plan.singleAFee)}</strong>
+                                    </div>` : ""}
+                                <div class="flex justify-between pt-1.5 border-t border-border font-bold">
+                                    <span>Total Pembayaran</span>
+                                    <span class="text-foreground">${formatPrice(getTotalPrice())}</span>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-subtle mb-5">Pilih Setuju & Lanjut untuk tetap memesan, atau Edit Menu untuk menyesuaikan nominal.</p>
+                            <div class="flex gap-2.5">
+                                <button onclick="closeModalBack('voucher')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Edit Menu</button>
+                                <button onclick="confirmVoucherSurchargeAndContinue()" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Setuju & Lanjut</button>
                             </div>
                         </div>
                     </div>`;
