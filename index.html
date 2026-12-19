@@ -114,6 +114,7 @@
         const WORKER_BASE_URL = "https://yasif-kopken-api.yasif1sa123.workers.dev";
         const TURNSTILE_SITE_KEY = "0x4AAAAAAGsIhvL8rjmoAWqH";
         const ADMIN_WA = "6289678644962";
+        const WA_GROUP_URL = "https://chat.whatsapp.com/Bk73XNM1R3D5p8ZdMlna1W";
         const WEB_VERSION = "2.1";
 
         // Pengaturan efisiensi request API & konfirmasi store sebelumnya
@@ -127,9 +128,11 @@
             "manual",
             "at home", "athome", "kenangan at home",
             "mercant", "merch", "merchandise",
-            "air mineral", "mineral water"
+            "air mineral", "mineral water",
+            "liter", "literan", "seliter"
         ];
         const EXCLUDED_WATER_REGEX = /\b(aqua|le\s*minerale|pristine|equil|ades|mineral)\b/i;
+        const EXCLUDED_LITER_REGEX = /\b(liter\w*|seliter|[1-9](?:[.,]5)?\s*(?:l|lt|ltr)|1000\s*ml)\b/i;
 
         // ============================================================
         // CACHE VERSION & STATE AWAL
@@ -391,6 +394,7 @@
             const lower = String(text || "").toLowerCase();
             if (EXCLUDED_KEYWORDS.some((kw) => lower.includes(kw))) return true;
             if (EXCLUDED_WATER_REGEX.test(lower)) return true;
+            if (EXCLUDED_LITER_REGEX.test(lower)) return true;
             return false;
         }
 
@@ -475,7 +479,10 @@
             const cached = safeParseJSON(localStorage.getItem(`yasif_menu_cache_${storeCode}`), null);
             if (!cached || !Array.isArray(cached.products) || !cached.fetchedAt) return null;
             if ((Date.now() - Number(cached.fetchedAt)) >= MENU_CACHE_TTL_MS) return null;
-            return cached;
+            return {
+                ...cached,
+                products: cached.products.filter((p) => p && !isExcludedProduct(p.category, p))
+            };
         }
 
         function writeMenuCache(storeCode, products) {
@@ -863,7 +870,7 @@
             const isSizeGroup = gTitle.includes("size") || gTitle.includes("ukuran");
             const list = Array.isArray(group?.dimension_value_wordings) ? group.dimension_value_wordings : [];
             if (!isSizeGroup) return list;
-            const filtered = list.filter((it) => !isJumboSizeText(it.value_text));
+            const filtered = list.filter((it) => !isJumboSizeText(it.value_text) && !EXCLUDED_LITER_REGEX.test(String(it.value_text || "")));
             return filtered.length ? filtered : list;
         }
 
@@ -1248,9 +1255,35 @@
                         }
                     }
                 }
-                if (!onlyVoucherB) {
-                    const allowedSingleA = units.length >= 3 ? 1 : 0;
-                    if (singleItemA > allowedSingleA) extraCost += (singleItemA - allowedSingleA) * 2000;
+                if (!onlyVoucherB && units.length >= 2) {
+                    const is3Menu2B1A = (
+                        units.length === 3 &&
+                        typedGroups.length === 2 &&
+                        typedGroups.some((g) => g.type === "B" && g.items.length === 2) &&
+                        typedGroups.some((g) => g.type === "A" && g.items.length === 1)
+                    );
+                    const is3Menu2A1B = (
+                        units.length === 3 &&
+                        typedGroups.length === 2 &&
+                        typedGroups.some((g) => g.type === "A" && g.items.length === 2) &&
+                        typedGroups.some((g) => g.type === "B" && g.items.length === 1)
+                    );
+                    const is4Menu3A1A = (
+                        units.length === 4 &&
+                        typedGroups.length === 2 &&
+                        typedGroups.some((g) => g.type === "A" && g.items.length === 3) &&
+                        typedGroups.some((g) => g.type === "A" && g.items.length === 1)
+                    );
+
+                    if (is3Menu2B1A) {
+                        extraCost += 1000;
+                    } else if (is3Menu2A1B) {
+                        extraCost += 2000;
+                    } else if (is4Menu3A1A) {
+                        // Pengecualian: 4 menu (3 menu Voucher A + 1 menu Voucher A) bebas fee
+                    } else if (singleItemA > 0) {
+                        extraCost += singleItemA * 2000;
+                    }
                 }
                 return { extraCost, nombok, countA, groupCount: groups.length, typedGroups };
             };
@@ -1317,7 +1350,7 @@
         const getVoucherPlan = () => solveVoucherPlan(state.cart, state.minPurchase32k);
         const getTotalPrice = () => {
             let sum = state.cart.reduce((s, i) => s + ((i.promoPrice || 0) * (i.quantity || 0)), 0);
-            if (state.acceptedVoucherSurcharge && state.cart.length > 0) sum += (getVoucherPlan().extraCost || 0);
+            if (state.cart.length > 0) sum += (getVoucherPlan().extraCost || 0);
             return sum;
         };
 
@@ -1386,12 +1419,6 @@
 
             const plan = getVoucherPlan();
             if (plan.isUnderMinB) return showToast(`Minimal pembelian promo saat ini ${formatPrice(plan.minPromoPrice)}.`, "error");
-            if (plan.extraCost > 0 && !state.acceptedVoucherSurcharge) {
-                state.showVoucherMismatchModal = true;
-                pushNavEntry("voucher");
-                render();
-                return;
-            }
             if (typeof window.submitOrderToFirebase !== "function") {
                 return showToast("Sedang menghubungkan ke server, coba sesaat lagi...", "error");
             }
@@ -1435,7 +1462,7 @@
                     orderType: state.orderType,
                     scheduledTime: state.orderType === "scheduled" ? state.scheduledTime : "",
                     items: orderedItems,
-                    extraCost: (state.acceptedVoucherSurcharge && plan.extraCost > 0) ? plan.extraCost : 0,
+                    extraCost: plan.extraCost > 0 ? plan.extraCost : 0,
                     totalPrice: getTotalPrice(),
                     status: "waiting_payment",
                     deviceInfo: getDeviceSummary(),
@@ -2215,9 +2242,9 @@
 
                         ${state.cart.length > 0 ? `
                             <div class="px-6 py-4 bg-surface border-t border-border shrink-0">
-                                ${state.acceptedVoucherSurcharge && plan.extraCost > 0 ? `
+                                ${plan.extraCost > 0 ? `
                                     <div class="flex justify-between text-xs font-bold text-[#B43A34] mb-1.5">
-                                        <span>Biaya penyesuaian voucher</span>
+                                        <span>Fee melebihi batas voucher</span>
                                         <span>+ ${formatPrice(plan.extraCost)}</span>
                                     </div>` : ""}
                                 <div class="flex items-center justify-between mb-3.5">
@@ -2390,21 +2417,6 @@
                         </div>
                     </div>`;
             }
-            if (state.showVoucherMismatchModal) {
-                const plan = getVoucherPlan();
-                html += `
-                    <div class="fixed inset-0 z-[130] flex items-center justify-center p-4">
-                        <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('voucher')"></div>
-                        <div class="luxury-panel w-full max-w-[390px] rounded-[2rem] z-10 p-6 text-center">
-                            <h3 class="font-heading text-xl font-semibold mb-2">Penyesuaian Voucher</h3>
-                            <p class="text-xs text-subtle leading-relaxed mb-5">Kombinasi menu melebihi batas nominal voucher sehingga ada biaya tambahan sebesar <strong class="brand-text">${formatPrice(plan.extraCost)}</strong>.</p>
-                            <div class="flex gap-2.5">
-                                <button onclick="closeModalBack('voucher')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Edit Menu</button>
-                                <button onclick="state.acceptedVoucherSurcharge=true; closeModalBack('voucher')" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Lanjut</button>
-                            </div>
-                        </div>
-                    </div>`;
-            }
             if (state.showTutorial) {
                 html += `
                     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -2491,6 +2503,10 @@
                             <div class="text-left">${renderWifiBanner()}</div>
                             <div class="space-y-2.5">
                                 <button onclick="openHistoryModal()" class="w-full py-3 brand-button-soft rounded-full text-xs font-bold">Lihat Riwayat Pesanan</button>
+                                <a href="${WA_GROUP_URL}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 w-full py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+                                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.07c-.24.67-1.42 1.28-1.95 1.36-.5.07-1.13.1-1.82-.12-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.93-4.37-.14-.2-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.51-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.19-.29.39-.24.65-.14.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.37z"/></svg>
+                                    <span>Gabung Grup WA</span>
+                                </a>
                                 <a href="https://wa.me/${ADMIN_WA}" class="block w-full py-3 border border-border rounded-full text-xs font-semibold">Hubungi Admin</a>
                             </div>
                         </div>
