@@ -61,6 +61,19 @@
             line-height: 1;
             letter-spacing: 0.01em;
         }
+        .spec-badge-default {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 9px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1;
+            letter-spacing: 0.01em;
+            color: #726C64;
+            background: transparent;
+            border: 1px solid #E7E1D8;
+        }
         .copy-icon-btn {
             display: inline-flex;
             align-items: center;
@@ -797,9 +810,35 @@
                         }
                     }
                 }
-                if (!onlyVoucherB) {
-                    const allowedSingleA = units.length >= 3 ? 1 : 0;
-                    if (singleItemA > allowedSingleA) extraCost += (singleItemA - allowedSingleA) * 2000;
+                if (!onlyVoucherB && units.length >= 2) {
+                    const is3Menu2B1A = (
+                        units.length === 3 &&
+                        typedGroups.length === 2 &&
+                        typedGroups.some(g => g.type === 'B' && g.items.length === 2) &&
+                        typedGroups.some(g => g.type === 'A' && g.items.length === 1)
+                    );
+                    const is3Menu2A1B = (
+                        units.length === 3 &&
+                        typedGroups.length === 2 &&
+                        typedGroups.some(g => g.type === 'A' && g.items.length === 2) &&
+                        typedGroups.some(g => g.type === 'B' && g.items.length === 1)
+                    );
+                    const is4Menu3A1A = (
+                        units.length === 4 &&
+                        typedGroups.length === 2 &&
+                        typedGroups.some(g => g.type === 'A' && g.items.length === 3) &&
+                        typedGroups.some(g => g.type === 'A' && g.items.length === 1)
+                    );
+
+                    if (is3Menu2B1A) {
+                        extraCost += 1000;
+                    } else if (is3Menu2A1B) {
+                        extraCost += 2000;
+                    } else if (is4Menu3A1A) {
+                        // Pengecualian: 4 menu (3 menu Voucher A + 1 menu Voucher A) bebas fee
+                    } else if (singleItemA > 0) {
+                        extraCost += singleItemA * 2000;
+                    }
                 }
                 return { underMinCount, extraCost, nombok, countA, groupCount: groups.length, typedGroups };
             };
@@ -1082,26 +1121,45 @@
 
             const badges = [];
 
-            // 1. Ice / Hot (Ice = Biru, Hot = Merah Gelap)
+            // 1. Ice / Hot (Default Ice = polos tanpa warna; Hot = Merah Gelap)
             if (d.temp) {
+                const isDefaultTemp = /^(ice|iced|cold)$/i.test(d.temp);
                 const isHot = /^hot$/i.test(d.temp);
-                badges.push(`<span class="spec-badge ${isHot ? 'bg-[#991B1B] text-white' : 'bg-sky-600 text-white'}">${escapeHtml(d.temp)}</span>`);
+                badges.push(
+                    isDefaultTemp
+                        ? `<span class="spec-badge-default">${escapeHtml(d.temp)}</span>`
+                        : `<span class="spec-badge ${isHot ? 'bg-[#991B1B] text-white' : 'bg-sky-600 text-white'}">${escapeHtml(d.temp)}</span>`
+                );
             }
 
-            // 2. Size (Regular = Slate, Large = Oranye)
+            // 2. Size (Default Regular = polos tanpa warna; Large/lainnya = Oranye)
             if (d.size) {
-                const isLarge = /large/i.test(d.size);
-                badges.push(`<span class="spec-badge ${isLarge ? 'bg-orange-500 text-white' : 'bg-slate-600 text-white'}">${escapeHtml(d.size)}</span>`);
+                const isDefaultSize = /\b(regular|reguler)\b/i.test(d.size);
+                badges.push(
+                    isDefaultSize
+                        ? `<span class="spec-badge-default">${escapeHtml(d.size)}</span>`
+                        : `<span class="spec-badge bg-orange-500 text-white">${escapeHtml(d.size)}</span>`
+                );
             }
 
-            // 3. Sugar (Hijau)
+            // 3. Sugar (Default Normal Sugar = polos tanpa warna; diubah = Hijau)
             if (d.sugar) {
-                badges.push(`<span class="spec-badge bg-emerald-600 text-white">${escapeHtml(d.sugar)}</span>`);
+                const isDefaultSugar = /\bnormal\b/i.test(d.sugar);
+                badges.push(
+                    isDefaultSugar
+                        ? `<span class="spec-badge-default">${escapeHtml(d.sugar)}</span>`
+                        : `<span class="spec-badge bg-emerald-600 text-white">${escapeHtml(d.sugar)}</span>`
+                );
             }
 
-            // 4. Ice Level — setelah Sugar (Biru Muda / Cyan)
+            // 4. Ice Level — setelah Sugar (Default Normal Ice = polos tanpa warna; diubah = Biru Muda / Cyan)
             if (d.iceLevel) {
-                badges.push(`<span class="spec-badge bg-cyan-600 text-white">${escapeHtml(d.iceLevel)}</span>`);
+                const isDefaultIceLevel = /\bnormal\b/i.test(d.iceLevel);
+                badges.push(
+                    isDefaultIceLevel
+                        ? `<span class="spec-badge-default">${escapeHtml(d.iceLevel)}</span>`
+                        : `<span class="spec-badge bg-cyan-600 text-white">${escapeHtml(d.iceLevel)}</span>`
+                );
             }
 
             // 5. Upgrade (Oatside = Ungu, Juwara = Coklat Amber)
