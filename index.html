@@ -745,7 +745,7 @@
             // Jika pengguna baru (tidak ada savedStoreRecord): biarkan di halaman awal Pilih Store (0 request /api/products)
         }
 
-        // Jika pengguna meninggalkan tab > 15 menit lalu balik lagi, tawarkan refresh / konfirmasi cabang
+        // Jika pengguna meninggalkan tab > 15 menit llalu balik lagi, tawarkan refresh / konfirmasi cabang
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState !== "visible") return;
             if (!hasValidSession() || !state.selectedKKStore) return;
@@ -2278,26 +2278,19 @@
                                 ${getTotalItems() < 2 ? `<div class="bg-[#B43A34]/10 border border-[#B43A34]/20 p-3.5 rounded-2xl text-xs text-[#B43A34] font-semibold">Minimal pembelian 2 item (bisa mix minuman/makanan).</div>` : ""}
                                 ${plan.isUnderMinB ? (() => {
                                     const needPromo = Math.max(0, plan.minPromoPrice - plan.currentPromoSum);
-                                    const needNormal = Math.max(0, 50000 - plan.totalNormal);
                                     return `
                                     <div class="bg-amber-50 border border-amber-300 p-3.5 rounded-2xl text-xs text-amber-950 space-y-1 leading-relaxed">
-                                        <p class="font-bold text-[#8B1E1E]">Mode Voucher Min. 33k — Pesanan Belum Cukup</p>
-                                        <p>Saat ini: <strong>${formatPrice(plan.currentPromoSum)}</strong> (harga normal ${formatPrice(plan.totalNormal)}).</p>
-                                        <p>Batas untuk ${Math.max(2, getTotalItems())} item (1 voucher): min. <strong>${formatPrice(plan.minPromoPrice)}</strong> s/d maks. <strong>${formatPrice(plan.maxPromoPrice)}</strong> (normal ${formatPrice(plan.minNormalTotal)}–${formatPrice(plan.maxNormalTotal)}).</p>
-                                        <p class="font-semibold text-amber-900">Kurang sekitar ${formatPrice(needPromo)} lagi (${formatPrice(needNormal)} harga normal). Silakan tambah menu atau upgrade ukuran/susu ya.</p>
+                                        <p class="font-bold text-[#8B1E1E]">Pesanan Belum Cukup</p>
+                                        <p>Kisaran voucher: <strong>${formatPrice(plan.minPromoPrice)} – ${formatPrice(plan.maxPromoPrice)}</strong> (saat ini <strong>${formatPrice(plan.currentPromoSum)}</strong>).</p>
+                                        <p class="font-semibold text-amber-900">Kurang ${formatPrice(needPromo)} lagi. Silakan tambah menu atau upgrade ukuran/susu ya.</p>
                                     </div>`;
                                 })() : ""}
-                                ${plan.isOverMaxB ? (() => {
-                                    const nextVoucherNeed = Math.max(0, ((plan.groupCount + 1) * 50000) - plan.totalNormal);
-                                    return `
+                                ${plan.isOverMaxB ? `
                                     <div class="bg-rose-50 border border-rose-300 p-3.5 rounded-2xl text-xs text-rose-950 space-y-1 leading-relaxed">
-                                        <p class="font-bold text-[#8B1E1E]">Mode Voucher Min. 33k — Melebihi Batas Maksimal</p>
-                                        <p>Saat ini: <strong>${formatPrice(plan.currentPromoSum)}</strong> (harga normal ${formatPrice(plan.totalNormal)}).</p>
-                                        <p>Batas untuk ${getTotalItems()} item (${plan.groupCount} voucher): min. <strong>${formatPrice(plan.minPromoPrice)}</strong> s/d maks. <strong>${formatPrice(plan.maxPromoPrice)}</strong> (normal ${formatPrice(plan.minNormalTotal)}–${formatPrice(plan.maxNormalTotal)}).</p>
-                                        <p class="font-semibold text-[#8B1E1E]">Melebihi ${formatPrice(plan.overCapExcessNormal)} harga normal → kena fee tambahan +${formatPrice(plan.overCapCost)}.</p>
-                                        <p class="text-rose-900">Silakan kurangi menu/ukuran agar tanpa fee, atau tambah menu sekitar ${formatPrice(nextVoucherNeed)} harga normal supaya bisa dibagi ${plan.groupCount + 1} voucher.</p>
-                                    </div>`;
-                                })() : ""}
+                                        <p class="font-bold text-[#8B1E1E]">Melebihi Batas Voucher (+${formatPrice(plan.overCapCost)})</p>
+                                        <p>Kisaran voucher: <strong>${formatPrice(plan.minPromoPrice)} – ${formatPrice(plan.maxPromoPrice)}</strong> (saat ini <strong>${formatPrice(plan.currentPromoSum)}</strong>).</p>
+                                        <p class="text-rose-900">Bisa kurangi menu/ukuran agar tanpa fee, atau tambah menu lagi agar terbagi ${plan.groupCount + 1} voucher.</p>
+                                    </div>` : ""}
 
                                 <div class="space-y-2.5">
                                     ${state.cart.map((item) => `
@@ -2367,7 +2360,7 @@
                             <div class="px-6 py-4 bg-surface border-t border-border shrink-0">
                                 ${plan.overCapCost > 0 ? `
                                     <div class="flex justify-between text-xs font-bold text-[#B43A34] mb-1">
-                                        <span>Fee melebihi batas nominal (+${formatPrice(plan.overCapExcessNormal)} normal)</span>
+                                        <span>Fee melebihi batas voucher</span>
                                         <span class="shrink-0 ml-2">+ ${formatPrice(plan.overCapCost)}</span>
                                     </div>` : ""}
                                 ${plan.singleAFee > 0 ? `
@@ -2555,7 +2548,6 @@
             }
             if (state.showVoucherMismatchModal) {
                 const plan = getVoucherPlan();
-                const capLabel = state.minPurchase32k ? "Rp 60.000 (toleransi Rp 62.000)" : "Rp 70.000 (toleransi Rp 72.000)";
                 html += `
                     <div class="fixed inset-0 z-[130] flex items-center justify-center p-4">
                         <div class="absolute inset-0 diffused-backdrop" onclick="closeModalBack('voucher')"></div>
@@ -2563,18 +2555,16 @@
                             <p class="text-[10px] uppercase tracking-[0.22em] brand-text font-bold mb-1.5">Melebihi Batas Voucher</p>
                             <h3 class="font-heading text-xl font-semibold mb-2">Konfirmasi Biaya Tambahan</h3>
                             <p class="text-xs text-subtle leading-relaxed mb-3">
-                                Harga normal pesananmu melebihi batas nominal voucher ${capLabel} sebesar
-                                <strong class="text-foreground">${formatPrice(plan.overCapExcessNormal)}</strong>,
-                                sehingga dikenakan biaya tambahan:
+                                Total pesananmu melebihi batas voucher sehingga dikenakan biaya tambahan:
                             </p>
                             <div class="bg-background border border-border rounded-2xl p-3 mb-4 space-y-1.5 text-xs">
                                 <div class="flex justify-between">
-                                    <span class="text-subtle">Fee melebihi batas nominal</span>
+                                    <span class="text-subtle">Fee melebihi batas voucher</span>
                                     <strong class="brand-text">+ ${formatPrice(plan.overCapCost)}</strong>
                                 </div>
                                 ${plan.singleAFee > 0 ? `
                                     <div class="flex justify-between">
-                                        <span class="text-subtle">Fee Voucher A (1 menu)</span>
+                                        <span class="text-subtle">Fee penyesuaian voucher</span>
                                         <strong class="brand-text">+ ${formatPrice(plan.singleAFee)}</strong>
                                     </div>` : ""}
                                 <div class="flex justify-between pt-1.5 border-t border-border font-bold">
@@ -2582,7 +2572,7 @@
                                     <span class="text-foreground">${formatPrice(getTotalPrice())}</span>
                                 </div>
                             </div>
-                            <p class="text-[11px] text-subtle mb-5">Pilih Setuju & Lanjut untuk tetap memesan, atau Edit Menu untuk menyesuaikan nominal.</p>
+                            <p class="text-[11px] text-subtle mb-5">Klik Setuju & Lanjut untuk tetap memesan, atau Edit Menu untuk mengurangi/menambah menu.</p>
                             <div class="flex gap-2.5">
                                 <button onclick="closeModalBack('voucher')" class="flex-1 py-3 rounded-full border border-border text-xs font-semibold">Edit Menu</button>
                                 <button onclick="confirmVoucherSurchargeAndContinue()" class="flex-1 py-3 rounded-full brand-button text-xs font-semibold">Setuju & Lanjut</button>
