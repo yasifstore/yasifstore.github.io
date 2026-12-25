@@ -115,7 +115,7 @@
         const TURNSTILE_SITE_KEY = "0x4AAAAAAGsIhvL8rjmoAWqH";
         const ADMIN_WA = "6289678644962";
         const WA_GROUP_URL = "https://chat.whatsapp.com/Bk73XNM1R3D5p8ZdMlna1W";
-        const WEB_VERSION = "2.1";
+        const WEB_VERSION = "2.2";
 
         // Pengaturan efisiensi request API & konfirmasi store sebelumnya
         const MENU_CACHE_TTL_MS = 5 * 60 * 1000;      // Cache menu lokal 5 menit (selaras cache Worker)
@@ -134,11 +134,25 @@
         const EXCLUDED_WATER_REGEX = /\b(aqua|le\s*minerale|pristine|equil|ades|mineral)\b/i;
         const EXCLUDED_LITER_REGEX = /\b(liter\w*|seliter|[1-9](?:[.,]5)?\s*(?:l|lt|ltr)|1000\s*ml)\b/i;
 
+        // Filter khusus menu Chigo / Chigo x Flip (ayam goreng, nasi, burger, fries, sambal, dll.)
+        // Menu Kopi Kenangan seperti roti, toast, croissant, donat, bagel, sandwich, cookies tetap tampil
+        const EXCLUDED_CHIGO_BRAND_REGEX = /\b(chigo\w*|flip\s*(?:burger|beef|cheese|chicken|x)|pick\s*your\s*flip|krun[\s-]?chi|krunchy|chi[\s-]?(?:boneless|wings?|mat|mate|party|gourmet|milan|drink|zy|gengs?)|cik['’`]?n|smacker|saudi\s*spicy|blackred|party\s*pack)\b/i;
+        const EXCLUDED_CHIGO_CATEGORY_REGEX = /\b(chigo\w*|flip|krun[\s-]?chi|boneless|wings?|chicken|ayam|burger\w*|rice|nasi|fries|side\s*dish|sides|extra\s*flavour|extra\s*flavor|sambal|sambel|sauces?|dips?|dipping|mie\s*goreng|party\s*pack|kenyang\s*murah)\b/i;
+        const EXCLUDED_CHIGO_ALWAYS_ITEM_REGEX = /\b(boneless|wings?|drum\s*stick|drumstick|rice|nasi|fries|french\s*fries|curly\s*fries|loaded\s*fries|wedges|hash\s*brown|onion\s*ring\w*|gyoza|eomuk|nugget\w*|chicken\s*skin|kulit\s*ayam|fried\s*chicken|crispy\s*chicken|chicken\s*thigh|chicken\s*strip\w*|chicken\s*pop\w*|chicken\s*bite\w*|ayam\s*goreng|ayam\s*geprek|ayam\s*bakar|ayam\s*krispi|ayam\s*crispy|kremes|sambal|sambel|rendang|mie\s*goreng|mi\s*goreng|pedez|truffle\s*mushroom|louisiana\s*cajun|cajun|asian\s*honey\s*soy|garlic\s*parmigiano|yangnyeom|extra\s*flavour|extra\s*flavor|extra\s*sauce|extra\s*sambal|extra\s*creamy\s*cheese|dipping\s*sauce|cheese\s*sauce|creamy\s*cheese\s*sauce|tartar\s*sauce|pickle\s*salad|coleslaw|spaghetti\s*krunchi|soft\s*drink|coca[\s-]?cola|sprite|fanta|pepsi)\b/i;
+        const EXCLUDED_CHIGO_SAVORY_REGEX = /\b(chicken|ayam|burger\w*|cheeseburger|patty|classic\s*beef|beef\s*strip\w*|dory|katsu|karaage|teriyaki|bbq|barbeque)\b/i;
+        const EXCLUDED_CHIGO_DESC_REGEX = /\b(chigo\w*|flip\s*(?:burger|beef|cheese|patty)|krun[\s-]?chi|boneless\s*chicken|fried\s*chicken|chicken\s*wings?|chicken\s*patty|beef\s*patty|french\s*fries|sambal\s*(?:asap|matah|geprek|bawang|roa|kecombrang)|chi[\s-]?drink|chimate|chimilan)\b/i;
+        const KOPI_KENANGAN_SAFE_FOOD_REGEX = /\b(roti|toast|sandwich|croissant|bagel|donut|donat|pizza|cookie\w*|canele|canelé|choux|puff|pastry|cake|brownie\w*|muffin|danish|bun|brioche|waffle|panini|pie|bread|pasta|macaroni|fusilli|indoghetti|thai\s*chicken\s*spaghetti)\b/i;
+
         // ============================================================
         // CACHE VERSION & STATE AWAL
         // ============================================================
         if (localStorage.getItem("yasif_web_version") !== WEB_VERSION) {
             localStorage.removeItem("yasif_cart");
+            try {
+                Object.keys(localStorage).forEach((k) => {
+                    if (k.startsWith("yasif_menu_cache_")) localStorage.removeItem(k);
+                });
+            } catch {}
             localStorage.setItem("yasif_web_version", WEB_VERSION);
         }
 
@@ -395,13 +409,43 @@
             if (EXCLUDED_KEYWORDS.some((kw) => lower.includes(kw))) return true;
             if (EXCLUDED_WATER_REGEX.test(lower)) return true;
             if (EXCLUDED_LITER_REGEX.test(lower)) return true;
+            if (EXCLUDED_CHIGO_BRAND_REGEX.test(lower)) return true;
             return false;
         }
 
-        function isExcludedProduct(groupName, product) {
+        function hasChigoBrandMeta(obj) {
+            if (!obj || typeof obj !== "object") return false;
+            const metaFields = [
+                obj.brand, obj.brand_name, obj.brand_code, obj.sub_brand,
+                obj.merchant, obj.merchant_name, obj.tenant, obj.group_code,
+                obj.product_code, obj.category_name
+            ];
+            return metaFields.some((val) => /\b(chigo\w*|flip)\b/i.test(String(val || "")));
+        }
+
+        function isExcludedCategory(groupName, groupObj = null) {
             if (isExcludedText(groupName)) return true;
-            if (isExcludedText(product.name)) return true;
+            if (EXCLUDED_CHIGO_CATEGORY_REGEX.test(String(groupName || ""))) return true;
+            if (hasChigoBrandMeta(groupObj)) return true;
+            return false;
+        }
+
+        function isExcludedProduct(groupName, product, groupObj = null) {
+            if (!product || typeof product !== "object") return true;
+            if (isExcludedCategory(groupName, groupObj)) return true;
+            if (hasChigoBrandMeta(product)) return true;
             if (product.is_combo_v2 === true || product.is_mix_match === true) return true;
+
+            const name = String(product.name || "");
+            const desc = String(product.description || "");
+            if (isExcludedText(name)) return true;
+            if (EXCLUDED_CHIGO_ALWAYS_ITEM_REGEX.test(name)) return true;
+            if (EXCLUDED_CHIGO_DESC_REGEX.test(desc)) return true;
+
+            // Cek kata ayam/chicken/burger/patty dll., tapi tetap loloskan roti/toast/sandwich/pizza/pasta Kopi Kenangan
+            if (EXCLUDED_CHIGO_SAVORY_REGEX.test(name) && !KOPI_KENANGAN_SAFE_FOOD_REGEX.test(name)) {
+                return true;
+            }
             return false;
         }
 
@@ -660,12 +704,12 @@
 
                 for (const group of groups) {
                     const groupName = String(group?.group_name || "Menu").trim();
-                    if (isExcludedText(groupName)) continue;
+                    if (isExcludedCategory(groupName, group)) continue;
 
                     const items = Array.isArray(group?.menu_products) ? group.menu_products : [];
                     for (const item of items) {
                         if (!item || typeof item !== "object" || !item.id || !item.name) continue;
-                        if (isExcludedProduct(groupName, item)) continue;
+                        if (isExcludedProduct(groupName, item, group)) continue;
 
                         const key = String(item.id);
                         if (seenIds.has(key)) continue;
